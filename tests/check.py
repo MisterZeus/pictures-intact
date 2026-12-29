@@ -290,6 +290,32 @@ def codes_are_right(b):
 
 
 @check
+def colours_slider_keeps_up(b):
+    """On a slow phone, moving the slider must never hold the page up, and what's left at the end must be right."""
+    page = b.open()
+    visit(page, "colours")
+    page.select_option("#colours select", "tatty")
+    page.wait_for_timeout(1500)
+    page.context.new_cdp_session(page).send("Emulation.setCPUThrottlingRate", {"rate": 4})
+    longest = page.evaluate("""async () => {
+      const slider = document.querySelector('#colours input[type=range]');
+      let longest = 0;
+      for (const v of [1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 5, 6]) {
+        const start = performance.now();
+        slider.value = v;
+        slider.dispatchEvent(new Event('input'));
+        await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
+        longest = Math.max(longest, performance.now() - start);
+      }
+      return longest;
+    }""")
+    assert longest < 150, longest
+    page.wait_for_timeout(4000)
+    assert out(page, "colours", "used") == "64" and out(page, "colours", "count") == "130,052", out(page, "colours", "used")
+    print("      slider's longest wait:", round(longest), "ms")
+
+
+@check
 def every_byte_explained(b):
     page = b.open()
     visit(page, "file")
@@ -346,7 +372,7 @@ def links_modules_and_names(b):
     broken = page.evaluate("[...document.querySelectorAll('a[href^=\"#\"]')].filter(a => !document.querySelector(a.getAttribute('href'))).map(a => a.href)")
     assert not broken, broken
     html = (ROOT / "index.html").read_text()
-    missing = [f.name for f in (ROOT / "js").glob("*.js") if f.name not in html]
+    missing = [f.name for f in (ROOT / "js").glob("*.js") if f.name not in html and f.name not in ("colours-worker.js", "colours.js")]
     assert not missing, f"no modulepreload for {missing}"
     nameless = page.evaluate("""[...document.querySelectorAll('button, input, select, a[href], canvas[role=img]')]
       .filter(e => !(e.ariaLabel || e.labels?.[0]?.textContent || e.textContent || '').trim()).map(e => e.outerHTML.slice(0, 90))""")

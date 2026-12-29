@@ -1,7 +1,6 @@
 // Sections 5 to 8: short codes, the file, lists of colours, and see-through pictures.
 
 import { bitmap, prepare } from "./charts.js";
-import { countColours, fewerColours } from "./colours.js";
 import { number } from "./demo.js";
 import { fileSize, PictureDemo } from "./picture-demo.js";
 import { encode } from "./png.js";
@@ -261,48 +260,56 @@ export class FileSection extends PictureDemo {
 
 /** 7. Fewer colours. */
 export class ColoursSection extends PictureDemo {
-  show({ name, picture }, theme) {
-    if (this.counted !== name) {
-      this.count = countColours(picture);
-      this.full = encode(picture).file.length;
-      this.counted = name;
-    }
-    const { most, dots } = this.state, key = `${name} ${most}`;
+  arrive() {
+    this.latest = 0;
+    this.whole = {};  // what's known about the picture itself
+    this.versions = [{}, {}];  // plain, and with dots
+    this.worker = new Worker(new URL("./colours-worker.js", import.meta.url), { type: "module" });
+    this.worker.onmessage = ({ data: { id, version, picture, ...rest } }) => {
+      if (id !== this.latest) return;
+      if (picture) rest.image = bitmap(picture);
+      Object.assign(version === undefined ? this.whole : this.versions[version], rest);
+      this.schedule();
+    };
+    this.worker.onerror = () => { this.$(".note").textContent = "Your browser can't run this one. A newer one could."; };
+  }
+
+  show({ name, picture, image }, theme) {
+    const { most } = this.state, dots = this.state.dots === "dots", key = `${name} ${most}`;
     if (this.key !== key) {
-      this.versions = [false, true].map(withDots => {
-        const colours = fewerColours(picture, most, withDots);
-        return { ...colours, image: bitmap(colours.picture), size: encode(picture, { colours }).file.length };
-      });
+      const isNew = this.asked !== name;
+      if (isNew) { this.whole = {}; this.versions = [{}, {}]; }
+      for (const version of this.versions) version.size = undefined;  // the last picture stays until the next is ready
+      this.worker.postMessage({ id: ++this.latest, newPicture: isNew ? picture : null, most, dots });
+      this.asked = name;
       this.key = key;
     }
-    const now = this.versions[dots === "dots" ? 1 : 0];
+    const now = this.versions[+dots];
     let [ctx, w, h] = prepare(this.chart("picture"));
-    ctx.drawImage(now.image, 0, 0, w, h);
+    ctx.drawImage(now.image ?? image, 0, 0, w, h);
     [ctx, w, h] = prepare(this.chart("list"));
-    const count = now.list.length / 3, across = Math.min(count, 32), down = Math.ceil(count / across);
+    const count = (now.list?.length ?? 0) / 3, across = Math.min(count, 32), down = Math.ceil(count / across);
     for (let i = 0; i < count; i++) {
       ctx.fillStyle = `rgb(${now.list.subarray(i * 3, i * 3 + 3)})`;
       ctx.fillRect(i % across * w / across, Math.floor(i / across) * h / down, w / across + 0.5, h / down + 0.5);
     }
     [ctx, w, h] = prepare(this.chart("sizes"));
-    const sizes = [this.full, ...this.versions.map(v => v.size)], biggest = Math.max(...sizes), tall = h / 3;
+    const sizes = [this.whole.full, ...this.versions.map(v => v.size)], biggest = Math.max(...sizes.map(size => size ?? 0)), tall = h / 3;
     ["Full colour", "A list, plain", "A list, with dots"].forEach((label, i) => {
-      const here = i === (dots === "dots" ? 2 : 1);
+      const here = i === (dots ? 2 : 1);
       if (here) { ctx.fillStyle = theme.faint; ctx.fillRect(0, i * tall, w, tall); }
       ctx.font = `${here ? 600 : 400} 14px ${theme.font}`;
       ctx.fillStyle = theme.fg;
       ctx.textAlign = "left";
       ctx.fillText(label, 10, i * tall + 19);
       ctx.textAlign = "right";
-      ctx.fillText(fileSize(sizes[i]), w - 10, i * tall + 19);
+      ctx.fillText(sizes[i] ? fileSize(sizes[i]) : "…", w - 10, i * tall + 19);
       ctx.fillStyle = i ? theme.accent : theme.muted;
-      ctx.fillRect(10, i * tall + 27, Math.max(2, sizes[i] / biggest * (w - 20)), 9);
+      if (sizes[i]) ctx.fillRect(10, i * tall + 27, Math.max(2, sizes[i] / biggest * (w - 20)), 9);
     });
-    const { data } = picture, after = now.picture.data;
-    this.out("count", number(this.count));
-    this.out("used", number(count));
-    const change = data.reduce((sum, v, i) => sum + Math.abs(v - after[i]), 0) / (data.length * 0.75);
-    this.out("change", change ? `${change.toFixed(1)} out of 255` : "None: they all fit");
+    this.out("count", this.whole.count ? number(this.whole.count) : "…");
+    this.out("used", count ? number(count) : "…");
+    this.out("change", now.change ? `${now.change.toFixed(1)} out of 255` : now.change === 0 ? "None: they all fit" : "…");
   }
 }
 
