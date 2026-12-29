@@ -1,13 +1,13 @@
-// The header: a small landscape, first as nothing but the misses that a PNG stores, then put back exactly, row by
-// row, as a program that opens the file does. It plays once, in about three seconds; Replay runs it again. Readers
-// who ask for reduced motion get the finished picture.
+// The header: a small landscape arrives row by row, as it does when a program opens a PNG. The newest rows are still
+// the misses that the file stores, and the ones above have been put right. It plays once, in about three seconds;
+// Replay runs it again. Readers who ask for reduced motion get the finished picture.
 
 import { bitmap, prepare } from "./charts.js";
 import { landscape } from "./pictures.js";
 import { guessRows } from "./png.js";
 import { missesImage } from "./sections.js";
 
-const WAIT = 700, EACH = 25;
+const EACH = 22, BAND = 14;  // milliseconds for each row, and how many rows are still misses
 
 export function initHero(hero) {
   const canvas = hero.querySelector(".hero-picture");  // in the page already, so that nothing moves when this arrives
@@ -22,18 +22,17 @@ export function initHero(hero) {
   let start = 0, frame = 0, row = 0;
 
   function draw() {
-    const [ctx, w, h] = prepare(canvas), done = Math.round(row / picture.h * h);
+    const [ctx, w, h] = prepare(canvas), { w: cols, h: rows } = picture, tall = h / rows;
+    const right = Math.max(0, row - BAND), arrived = Math.min(rows, row);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(misses, 0, 0, w, h);
-    ctx.beginPath();
-    ctx.rect(0, 0, w, done);
-    ctx.clip();
-    ctx.drawImage(whole, 0, 0, w, h);
+    if (right) ctx.drawImage(whole, 0, 0, cols, right, 0, 0, w, right * tall);
+    if (arrived > right) ctx.drawImage(misses, 0, right, cols, arrived - right, 0, right * tall, w, (arrived - right) * tall);
   }
   function tick(now) {
-    row = still.matches ? picture.h : Math.min(picture.h, Math.max(0, Math.floor((now - start - WAIT) / EACH)));
+    const last = picture.h + BAND;
+    row = still.matches ? last : Math.min(last, Math.max(0, Math.floor((now - start) / EACH)));
     draw();
-    frame = row < picture.h ? requestAnimationFrame(tick) : 0;
+    frame = row < last ? requestAnimationFrame(tick) : 0;
   }
   function run() {
     cancelAnimationFrame(frame);

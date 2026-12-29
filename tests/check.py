@@ -246,6 +246,18 @@ def still_when_asked(b):
     assert page.eval_on_selector(".hero-picture", "c => c.toDataURL()") == first and page.locator(".hero-pause").is_hidden()
 
 
+@check
+def title_picture_finishes(b):
+    """It must end as the same picture that readers who ask for no motion get."""
+    page = b.open()
+    page.wait_for_timeout(4000)
+    done = page.eval_on_selector(".hero-picture", "c => c.toDataURL()")
+    assert done == b.open(reduced_motion="reduce").eval_on_selector(".hero-picture", "c => c.toDataURL()")
+    page.click(".hero-pause")
+    page.wait_for_timeout(600)
+    assert page.eval_on_selector(".hero-picture", "c => c.toDataURL()") != done
+
+
 def main():
     words = sys.argv[1:]
     http.server.SimpleHTTPRequestHandler.log_message = lambda *a: None
