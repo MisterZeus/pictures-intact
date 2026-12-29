@@ -101,6 +101,9 @@ canvas { width: 100%; display: block; touch-action: pan-y; }
 .chart.picture canvas { aspect-ratio: 4 / 3; }
 .chart.two canvas { aspect-ratio: 5 / 3; }
 .chart.bars canvas { height: 17.5rem; }
+.chart.graph canvas { height: 13rem; }
+.chart.three canvas { height: 8.75rem; }
+.chart.strip canvas { height: 3rem; }
 .names { display: flex; gap: 6px; margin-bottom: 0.3rem; font-size: 0.85rem; color: var(--muted); text-align: center; }
 .names span { flex: 1; }
 .touchable { cursor: crosshair; }
@@ -131,6 +134,10 @@ button:disabled { opacity: 0.5; cursor: default; }
 .control.wide > :nth-child(2) { grid-column: 2 / -1; }
 .control output { font-size: 0.9rem; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; color: var(--muted); }
 .control input[type="range"] { width: 100%; height: 1.75rem; accent-color: var(--accent); }
+.control input[type="text"] {
+  width: 100%; min-width: 0; padding: 0.45rem 0.4rem; font: inherit; font-size: 1rem; letter-spacing: -0.02em;
+  color: var(--fg); background: var(--bg); border: 1px solid var(--control-border); border-radius: 6px;
+}
 .control input[type="checkbox"] { width: 1.5rem; height: 1.5rem; accent-color: var(--accent); justify-self: start; }
 .control select {
   width: 100%; min-width: 0; padding: 0.35rem 0.4rem; font: inherit; font-size: 1rem; text-overflow: ellipsis;
@@ -164,6 +171,22 @@ dd:empty::before { content: "\2013"; }  /* hold the space until it's filled in *
 .step p { margin: 0; }
 .saying { font-size: 1.15rem; font-weight: 600; }
 .exact { font-size: 0.9rem; }
+
+.codes { display: flex; flex-wrap: wrap; align-content: start; justify-content: center; gap: 5px; min-height: 7.5rem; }
+.codes span { padding: 0.2rem 0.45rem; font: 0.85rem/1.4 ui-monospace, "Roboto Mono", Menlo, monospace; border: 1px solid var(--line); border-radius: 5px; }
+.codes b { color: var(--link); }
+
+/* --- the file, byte by byte --- */
+.bytes {
+  position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(1.75rem, 1fr)); gap: 3px; align-content: start;
+  height: 13rem; padding: 0.5rem; overflow-y: auto; scrollbar-width: thin; border: 1px solid var(--line); border-radius: var(--radius);
+}
+.bytes i {
+  font: 600 0.8rem/1.9 ui-monospace, "Roboto Mono", Menlo, monospace; text-align: center; border-radius: 4px 4px 0 0; cursor: pointer;
+  background: color-mix(in srgb, var(--guess) 18%, var(--bg)); border-bottom: 3px solid var(--guess); touch-action: manipulation;
+}
+.bytes .now { outline: 2px solid var(--fg); border-radius: 4px; }
+#file .step { min-height: 9.5rem; }
 
 /* --- explained terms (js/abbr-tips.js) --- */
 abbr[title] { text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 0.15em; cursor: help; }

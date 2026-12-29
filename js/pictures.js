@@ -20,6 +20,8 @@ export const PICTURES = {
     label: "Drawn landscape", make: () => landscape(480, 360),
     spots: { Roof: [0.68, 0.53], Sun: [0.19, 0.22], Hills: [0.4, 0.62], Sky: [0.5, 0.09] },
   },
+  halfcat: { label: "Tatty the cat", make: async () => shrink(await getPicture("tatty"), 240, 180) },
+  halflandscape: { label: "Drawn landscape", make: () => landscape(240, 180) },
   blend: { label: "Smooth blend", make: () => blend(480, 360), spots: { "Top left": [0.02, 0.02], Middle: [0.5, 0.5] } },
 };
 

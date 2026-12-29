@@ -1,10 +1,11 @@
-// Sections 2 to 4: guessing a pixel, a guess for every row, and finding repeats.
+// Sections 1 to 4: saving again, guessing a pixel, a guess for every row, and finding repeats.
 
 import { bitmap, drawOutline, inkOn, numberText, prepare } from "./charts.js";
 import { number } from "./demo.js";
 import { GUESSES } from "./guesses.js";
 import { fileSize, PictureDemo } from "./picture-demo.js";
-import { encode, guess, guessRows, signed } from "./png.js";
+import { analyse, rebuild, squeeze } from "./jpeg.js";
+import { decode, encode, guess, guessRows, signed } from "./png.js";
 
 export const STRONGER = 4;  // misses are small, so they're drawn this many times stronger
 
@@ -19,6 +20,83 @@ export function missesImage({ w, h }, rows) {
     }
   }
   return bitmap({ w, h, data });
+}
+
+const MOST_SAVES = 100, JPEG_QUALITY = 75, CLOSE_UP = 36;  // the marked part is this many pixels across
+
+/** 1. Nothing lost. */
+export class LosslessSection extends PictureDemo {
+  setUp() {
+    this.onPoint("picture");
+    const row = this.$(".steps");
+    this.once = this.button(row, "Save once", () => { this.stop(); this.saveAgain(); });
+    this.play = this.button(row, `Save ${MOST_SAVES} times`, async () => {
+      if (this.playing) return this.stop();
+      if (!this.png) return;
+      if (this.saves >= MOST_SAVES) this.startAgain();
+      const mine = this.playing = {};
+      this.play.textContent = "Stop";
+      while (this.playing === mine && this.saves < MOST_SAVES) {
+        await this.saveAgain();
+        await new Promise(r => setTimeout(r, 4));
+      }
+      if (this.playing === mine) this.stop();
+    });
+    this.play.className = "main";
+  }
+
+  choosePlace(x, y) { Object.assign(this.state, { x, y }); this.schedule(); }
+
+  stop() { this.playing = null; this.play.textContent = `Save ${MOST_SAVES} times`; }
+
+  changed(key) {
+    if (!key || key === "picture") { this.stop(); this.png = null; }
+    super.changed(key);
+  }
+
+  startAgain() {
+    this.saves = 0;
+    this.png = this.jpeg = this.prepared.picture;
+    this.schedule();
+  }
+
+  /** Save the picture as a PNG and open it, and the same with a JPEG. */
+  async saveAgain() {
+    const start = this.png;
+    if (!start || this.saving) return;
+    this.saving = true;
+    const { w, h } = start, by = 1 + this.saves % 15;
+    /** Move everything right and down, wrapping round at the edges. */
+    const move = ({ data }, by) => {
+      const moved = new Uint8ClampedArray(data.length), from = new Uint32Array(data.buffer), to = new Uint32Array(moved.buffer);
+      for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) to[(y + by + h) % h * w + (x + by + w) % w] = from[i];
+      return { w, h, data: moved };
+    };
+    const analysis = analyse(move(this.jpeg, by)), jpeg = move(rebuild(analysis, squeeze(analysis, JPEG_QUALITY, { pack: false })), -by);
+    const png = move(await decode(encode(move(start, by), { effort: 16 }).file), -by);
+    this.saving = false;
+    if (this.png !== start) return;  // the reader has chosen another picture meanwhile
+    Object.assign(this, { png, jpeg });
+    this.saves++;
+    this.schedule();
+  }
+
+  show({ picture }) {
+    if (!this.png) return this.startAgain();
+    const { w, h, data } = picture, [ctx, wide, high] = prepare(this.chart("picture")), images = [this.png, this.jpeg].map(bitmap);
+    const from = (share, all) => Math.round(Math.max(0, Math.min(all - CLOSE_UP, share * all - CLOSE_UP / 2)));
+    const x = from(this.state.x, w), y = from(this.state.y, h);
+    ctx.drawImage(images[this.state.view === "png" ? 0 : 1], 0, 0, wide, high);
+    drawOutline(ctx, x / w * wide, y / h * high, CLOSE_UP / w * wide, CLOSE_UP / h * high);
+    const [close, cw, ch] = prepare(this.chart("close")), each = (cw - 6) / 2;
+    close.imageSmoothingEnabled = false;
+    images.forEach((image, i) => close.drawImage(image, x, y, CLOSE_UP, CLOSE_UP * ch / each, i * (each + 6), 0, each, ch));
+    const change = after => data.reduce((sum, v, i) => sum + Math.abs(v - after.data[i]), 0) / (w * h * 3), none = change(this.png) === 0;
+    this.once.disabled = this.saves >= MOST_SAVES;
+    this.out("saves", `${this.saves}`);
+    this.out("png", none ? "None at all" : `${change(this.png).toFixed(1)} out of 255`);
+    this.out("jpeg", this.saves ? `${change(this.jpeg).toFixed(1)} out of 255` : "Not saved yet");
+  }
 }
 
 /** 2. Guess the pixel. */

@@ -4,7 +4,7 @@ Pictures, Intact is a scrollable, interactive page that explains PNG. Read [PLAN
 decisions and milestones, and record new decisions there. [README.md](README.md) has the code map.
 
 - No build step. Serve the folder (`python3 -m http.server`); ES modules don't load from `file://`.
-- Style, controls and conventions follow MisterZeus/pictures-squeezed. Keep `abbr-tips.js`, `address.js`, `csp-report.js`, `controls.js`, `demo.js` and `qoi.js` in step with it.
+- Style, controls and conventions follow MisterZeus/pictures-squeezed. Keep `abbr-tips.js`, `address.js`, `csp-report.js`, `controls.js`, `demo.js`, `qoi.js` and `jpeg.js` in step with it.
 - Never read a picture back from a canvas: some browsers alter it. Photos are QOI files.
 - Every number comes from `js/png.js` and `js/deflate.js`, which make real files. If a demo simplifies something, the text must say so.
 - Main text in plain English; real terms and links go in "The technical bit". British spelling, short sentences.

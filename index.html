@@ -24,12 +24,15 @@
   <link rel="modulepreload" href="js/abbr-tips.js">
   <link rel="modulepreload" href="js/address.js">
   <link rel="modulepreload" href="js/charts.js">
+  <link rel="modulepreload" href="js/colours.js">
   <link rel="modulepreload" href="js/controls.js">
   <link rel="modulepreload" href="js/deflate.js">
   <link rel="modulepreload" href="js/demo.js">
   <link rel="modulepreload" href="js/guesses.js">
   <link rel="modulepreload" href="js/hero.js">
+  <link rel="modulepreload" href="js/jpeg.js">
   <link rel="modulepreload" href="js/main.js">
+  <link rel="modulepreload" href="js/more-sections.js">
   <link rel="modulepreload" href="js/picture-demo.js">
   <link rel="modulepreload" href="js/pictures.js">
   <link rel="modulepreload" href="js/png.js">
@@ -58,21 +61,44 @@
     <details class="contents">
       <summary>Contents</summary>
       <nav aria-label="Contents">
-        <ol start="2">
+        <ol>
+          <li><a href="#lossless">Nothing lost</a></li>
           <li><a href="#guess">Guess the pixel</a></li>
           <li><a href="#rows">A guess for every row</a></li>
           <li><a href="#repeats">Seen this before</a></li>
+          <li><a href="#codes">Short codes for common things</a></li>
+          <li><a href="#file">The file, step by step</a></li>
+          <li><a href="#colours">Fewer colours</a></li>
+          <li><a href="#clear">See-through</a></li>
         </ol>
       </nav>
     </details>
 
-    <p class="intro">This page is being built. Here are its three middle sections, to try out. The rest will follow.</p>
+    <p class="intro">This page is being built. Here are the first eight of its 14 sections, to try out. The rest will follow.</p>
+
+    <section class="demo" id="lossless" data-section="lossless">
+      <div class="text">
+        <h3>1. Nothing lost</h3>
+        <p>To a computer, a picture is a grid of <abbr title="The tiny squares of one colour that make up a picture">pixels</abbr>. A <strong>PNG</strong> is a file that holds them all, and gives back exactly what you put in.</p>
+        <p>That may sound like the least a file could do. But a JPEG, which most photos are, throws some of the picture away to save space.</p>
+        <p>So let's save one picture both ways, and open it, and save it again. Between saves we'll shift it a little, and shift it back later, as if it was being edited. Press <em>Save 100 times</em>.</p>
+        <p>The JPEG falls apart. The PNG is still the same picture, down to the last pixel.</p>
+        <p>Yet a PNG is usually smaller than storing every pixel plainly. How can it take up less room, and lose nothing? That's what this page is about.</p>
+        <p class="hint">Tap the picture to move the close-up.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>These are real files each time, made and opened by this page. Nothing is faked for the PNG: every pixel is compared with the original.</p>
+          <p>The shift is 1 to 15 pixels right and down. A JPEG saved again in exactly the same place soon stops changing. <a href="https://greeky.org/pictures-squeezed/">Pictures, Squeezed</a> shows both, and how JPEG works. This one uses quality 75.</p>
+          <p>PNG dates from 1995. The usual format for drawings on the web was GIF, whose way of squeezing was covered by a patent, and its owner began asking for money. A group of people on the internet designed a free replacement in a few months.</p>
+        </details>
+      </div>
+    </section>
 
     <section class="demo" id="guess" data-section="guess">
       <div class="text">
         <h3>2. Guess the pixel</h3>
-        <p>To a computer, a picture is a grid of <abbr title="The tiny squares of one colour that make up a picture">pixels</abbr>. Each is three numbers from 0 to 255, for how much red, green and blue it has.</p>
-        <p>Pixels tend to look like the ones beside them. So a <strong>PNG</strong> doesn't store the pixel. It guesses it from the neighbours it already has, and stores how far the guess <em>missed</em> by. To open the file, a program makes the same guess and adds the miss. That gives the exact pixel back.</p>
+        <p>Each pixel is three numbers from 0 to 255, for how much red, green and blue it has.</p>
+        <p>Pixels tend to look like the ones beside them. So a PNG doesn't store the pixel. It guesses it from the neighbours it already has, and stores how far the guess <em>missed</em> by. To open the file, a program makes the same guess and adds the miss. That gives the exact pixel back.</p>
         <p>There are five guesses to choose from:</p>
         <ul>
           <li><strong>No guess</strong> stores the pixel as it is.</li>
@@ -105,7 +131,7 @@
         <details class="extra">
           <summary>The technical bit</summary>
           <p>The rule adds up the misses in a row, ignoring any minus signs, and picks the smallest total. The PNG standard suggests it, and it's called the minimum sum of absolute differences.</p>
-          <p>For pictures with few colours, like the shopping list, the standard's advice is not to guess. Most programs would also store it as a list of colours, which is smaller again. A later section will cover that. Here, every file is in full colour, to keep the comparison fair.</p>
+          <p>For pictures with few colours, like the shopping list, the standard's advice is not to guess. Most programs would also store it as a list of colours, which is smaller again. <a href="#colours">Section 7</a> covers that. Here, every file is in full colour, to keep the comparison fair.</p>
         </details>
       </div>
     </section>
@@ -114,7 +140,7 @@
       <div class="text">
         <h3>4. Seen this before</h3>
         <p>This is where the file really shrinks. If PNG has seen something before, it copies it instead of storing it again.</p>
-        <p>Take “row, row, row your boat”. You could store it as “row, ”, then <em>go back 5 letters and copy 8</em>, then “ your boat”. PNG does the same with the numbers in a picture.</p>
+        <p>Take “ROW ROW ROW YOUR BOAT”. You could store it as “ROW”, a space, then <em>go back 4 and copy 8</em>, then “YOUR BOAT”. PNG does the same with the numbers in a picture.</p>
         <p>Press <em>Play</em> to watch. Nearly all of this little landscape is a copy of the row above, or of the pixel just before. Out of 3,630 numbers, only 108 have to be stored in full.</p>
         <h4>Why guess first?</h4>
         <p>Choose the <em>smooth blend</em>. No two of its pixels are the same, so there's almost nothing to copy. Now press <em>Guess first</em>. Each pixel differs from the last by about the same amount, so the misses are the same few numbers again and again. Those copy beautifully.</p>
@@ -123,10 +149,80 @@
         <details class="extra">
           <summary>The technical bit</summary>
           <p>This is the first half of <a href="https://www.rfc-editor.org/rfc/rfc1951">DEFLATE</a>, which ZIP files use too. Looking back for repeats is called <a href="https://en.wikipedia.org/wiki/LZ77_and_LZ78">LZ77</a>, after Abraham Lempel and Jacob Ziv, who published it in 1977.</p>
-          <p>A copy is 3 to 258 bytes long, and can go back up to 32,768. It can run into what it's still writing, as the boat does: it goes back 5 but copies 8. That's how one pixel becomes a whole row.</p>
+          <p>A copy is 3 to 258 bytes long, and can go back up to 32,768. It can run into what it's still writing, as the boat does: it goes back 4 but copies 8. That's how one pixel becomes a whole row.</p>
           <p>Each pixel is three numbers, and each row starts with one more, for its guess. Copies don't have to line up with pixels, so some of the counts here are rounded.</p>
-          <p>The second half of DEFLATE gives the commonest numbers and copies the shortest codes. That's for the next section.</p>
+          <p>The second half of DEFLATE gives the commonest numbers and copies the shortest codes. That's <a href="#codes">section 5</a>.</p>
           <p>The pictures here are only 40 by 30 pixels, so that you can see each one.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="codes" data-section="codes">
+      <div class="text">
+        <h3>5. Short codes for common things</h3>
+        <p>The numbers and copies still have to be written down as bits, which are 0s and 1s. The plain way is to use 8 bits for every number. But some numbers turn up far more often than others.</p>
+        <p>So give the common ones short codes, and the rare ones long codes. Morse code does this: E is a single dot, and Q is four symbols.</p>
+        <p>There's a neat way to find the best codes. Count how often each letter is used, then keep joining the two that are used least. When everything is joined, you have a tree. Common letters are near the top, where the path is short.</p>
+        <p>Here “ROW ROW ROW YOUR BOAT” takes 61 bits instead of 168. Press <em>Play</em> to watch the tree being made, or type words of your own.</p>
+        <p>In a real PNG, the misses near zero are the common ones, so they get the shortest codes. The lower chart shows it, as a dip in the middle. It's one more reason to guess: small misses need fewer bits.</p>
+        <p class="hint">Try a word with one letter used a lot, such as “BANANA”.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>These are <a href="https://en.wikipedia.org/wiki/Huffman_coding">Huffman codes</a>, after David Huffman, who found the method as a student in 1951. No code is the start of another, so there's no need for gaps between them.</p>
+          <p>The file has to say which codes it uses, which the count for your words leaves out. PNG only stores the <em>length</em> of each code. Both ends then hand out the codes in the same agreed order, so the real 0s and 1s would differ from the ones shown here, though not their lengths.</p>
+          <p>Copies get codes in the same way: one for how many bytes to copy, which shares a tree with the numbers, and one from a second tree for how far to go back. No code may be longer than 15 bits.</p>
+          <p>A long file changes its codes as it goes. The chart shows the ones used around the middle. A miss with no bar isn't used there at all.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="file" data-section="file">
+      <div class="text">
+        <h3>6. The file, step by step</h3>
+        <p>Here's a whole PNG: a real one, of the little landscape. Each box is one byte. Step through and see what they're all for.</p>
+        <p>The first eight are the cleverest. They're the same in every PNG, and each is there to catch a different way that a file can be spoiled on its journey.</p>
+        <p>After that, a PNG is a row of parts. Each has a length, a name, what's in it, and a <em>checksum</em>: a number worked out from the rest, to show whether anything has changed.</p>
+        <p class="hint">Tap any byte to see what it's for.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The bytes are shown in <abbr title="Counting in sixteens, with A to F for ten to fifteen. Each byte is exactly two digits">hexadecimal</abbr>. The parts are called chunks. Checksums of parts are CRC-32, and the one inside the picture is Adler-32, which comes with DEFLATE.</p>
+          <p>The capitals in a name mean something. A capital first letter, as in IHDR, means that a program can't show the picture without understanding this part. A small one, as in tEXt, means that it can be skipped. So new kinds of part can be added without breaking old programs.</p>
+          <p>The whole format is in the <a href="https://www.w3.org/TR/png-3/">PNG standard</a>, which is quite readable.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="colours" data-section="colours">
+      <div class="text">
+        <h3>7. Fewer colours</h3>
+        <p>If a picture only has a few colours, there's a better way. Make a list of them once. Then each pixel only has to say which one on the list it is.</p>
+        <p>With 16 colours, that's half a byte for each pixel instead of three bytes. The shopping list shrinks from 14.8 kB to 3.7 kB, and you'd struggle to see the difference.</p>
+        <p>But there <em>is</em> a difference, unless all the colours fit. PNG never loses anything, but choosing fewer colours before you save does. A list can hold 256 at most, and the photo of Tatty has 130,052.</p>
+        <p>Mixing the colours in tiny dots hides some of the damage. It also makes the file bigger, as dots don't repeat neatly. For the smooth blend with 16 colours, it's 31 kB instead of 0.6 kB.</p>
+        <p>In fact, the smooth blend is best left alone. With all its colours it's 1.5 kB, and a list of 256 makes it <em>bigger</em>.</p>
+        <p class="hint">Try the drawn landscape too. It has only 32 colours, so at 32 it loses nothing.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The list is called a palette. With up to 2, 4 or 16 colours, each pixel takes 1, 2 or 4 bits, and otherwise 8. The numbers on a list are just places, so guessing them from their neighbours rarely helps. These files don't guess.</p>
+          <p>PNG doesn't say how to choose the colours. This page splits them into groups by <a href="https://en.wikipedia.org/wiki/Median_cut">median cut</a>, then nudges each to the middle of its group. The dots are Floyd–Steinberg dithering. <a href="https://greeky.org/helpful-noise/">Helpful Noise</a> is all about dots like these.</p>
+          <p>Programs that promise to shrink your PNGs a lot usually do this. It's worth knowing, as it's the one kind of shrinking that can't be undone.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="clear" data-section="clear">
+      <div class="text">
+        <h3>8. See-through</h3>
+        <p>A PNG can store a fourth number for each pixel: how solid it is. At 0 it's clear, at 255 it's solid, and in between it's partly see-through. So a cut-out can have a soft edge that blends into anything behind it.</p>
+        <p>Now press <em>Hidden colours</em>. A clear pixel still has a red, a green and a blue. Nobody can see them, but they can still be there, in the file. The sofa never left.</p>
+        <p>Whether that happens depends on the program that made the cut-out. Some wipe the clear parts, and some don't. If you cut something out because it was <em>private</em>, that matters.</p>
+        <p>It's also a waste. Tick <em>Wipe colours</em>, and the file goes from 438 kB to 190 kB, and looks exactly the same.</p>
+        <p class="hint">Change what's behind her, and compare the hard edge with the soft one.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The fourth number is called <a href="https://en.wikipedia.org/wiki/Alpha_compositing">alpha</a>. JPEG doesn't have it. GIF only has a clear colour, so its edges are always hard.</p>
+          <p>A PNG with a list of colours can say how solid each colour on the list is, which takes much less room than a number for each pixel.</p>
+          <p>To be sure that something is gone, put the picture on a plain background and save that, without the see-through part.</p>
         </details>
       </div>
     </section>

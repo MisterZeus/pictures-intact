@@ -5,7 +5,7 @@ every pixel back. Sibling to [Pictures, Squeezed](https://github.com/MisterZeus/
 [Quite OK Formats](https://github.com/MisterZeus/quite-ok-formats) and
 [Sound, Intact](https://github.com/MisterZeus/sound-intact) (FLAC).
 
-This is a prototype, with three of 14 sections. See [PLAN.md](PLAN.md).
+This is a prototype, with eight of 14 sections. See [PLAN.md](PLAN.md).
 
 No build step. ES modules need HTTP, so to run it locally:
 
@@ -20,8 +20,11 @@ python3 -m http.server
 |---|---|
 | `js/main.js` | What each section starts with, and its layout |
 | `js/deflate.js` | DEFLATE: finding repeats, and short codes. No DOM, no dependencies |
-| `js/png.js` | PNG: the five guesses, and the file |
-| `js/sections.js` | Sections 2 to 4 |
+| `js/png.js` | PNG: the five guesses, making files, and opening them |
+| `js/colours.js` | Cutting a picture down to a list of colours |
+| `js/jpeg.js` | JPEG, for section 1. From Pictures, Squeezed |
+| `js/sections.js` | Sections 1 to 4 |
+| `js/more-sections.js` | Sections 5 to 8 |
 | `js/guesses.js` | What the page calls the five guesses |
 | `js/picture-demo.js` | Shared by all sections: loading, layout, taps |
 | `js/pictures.js` | The pictures: drawn in code, or opened from `photos/` |

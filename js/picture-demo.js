@@ -53,7 +53,7 @@ export class PictureDemo extends Demo {
         <div class="actions"></div>
       </div>`;
     const choose = { kind: "select", key: "picture", label: "Picture", options: this.config.pictures.map(name => [name, PICTURES[name].label]) };
-    this.buildControls([...(this.state.picture ? [choose] : []), ...layout.find(part => part.controls).controls]);
+    this.buildControls([...(this.config.pictures.length > 1 ? [choose] : []), ...layout.find(part => part.controls).controls]);
     this.buildReset();
     this.choices = [...stage.querySelectorAll("[data-key]")];
     for (const b of this.choices) b.addEventListener("click", () => { this.state[b.dataset.key] = b.dataset.value; this.changed(b.dataset.key); });

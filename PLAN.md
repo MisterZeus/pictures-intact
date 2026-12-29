@@ -1,6 +1,6 @@
 # Pictures, Intact: Project Plan
 
-> Status: prototype of sections 2 to 4, 2026-12-29.
+> Status: sections 1 to 8 built, 2026-12-29.
 
 ## 1. Decisions
 
@@ -12,6 +12,7 @@
 | Against QOI | A link to Quite OK Formats, which has a section on it |
 | Accent colour | Rust. The siblings already have red, teal, raspberry, amber, violet, blue and green |
 | Section 4 | Shows pixels and plain sentences, not a list of bytes, which was clunky. New numbers in a row count as one step |
+| Example words | ROW ROW ROW YOUR BOAT, in capitals and without commas, in sections 4 and 5 |
 | Licence | Mozilla Public License 2.0 |
 
 ## 2. Sections
@@ -39,6 +40,11 @@
 - **Repeats** are found with hash chains, trying up to 1,024 earlier places, and looking one byte ahead for something better.
   Code lengths come from package-merge. There's a new block, with new codes, every 16,384 pieces.
 
+- **Saving 100 times** (section 1) moves the picture 1 to 15 pixels before each save, as Pictures, Squeezed does. The pictures are 240 by 180, to be quick.
+- **Lists of colours** come from median cut, with three passes to settle, and Floyd-Steinberg dots. A list of 256 makes the smooth blend
+  bigger than full colour does.
+- **Cut-outs** (section 8): leaving the hidden colours in takes 438 kB, and wiping them 190 kB.
+
 ## 4. Pictures
 
 Tatty the cat and the shopping list come from Pictures, Squeezed. The rest are drawn in code, or shrunk from those.
@@ -47,7 +53,7 @@ Tatty the cat and the shopping list come from Pictures, Squeezed. The rest are d
 
 | # | Milestone | State |
 |---|---|---|
-| 1 | The encoder, and sections 2 to 4 | Built. To be tried in Firefox on a phone |
-| 2 | Section 1, and 5 to 8 | |
+| 1 | The encoder, and sections 2 to 4 | Published. Section 4 reworked after a try on a phone |
+| 2 | Section 1, and 5 to 8 | Published. To be tried in Firefox on a phone |
 | 3 | Sections 9 to 14 | |
 | 4 | Full review, link-preview image, `llms.txt`, and an entry on greeky.org | |

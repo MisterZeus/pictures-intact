@@ -22,7 +22,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-SECTIONS = ("guess", "rows", "repeats")
+SECTIONS = ("lossless", "guess", "rows", "repeats", "codes", "file", "colours", "clear")
 CHECKS = []
 
 
@@ -73,7 +73,7 @@ def press(page, section, name):
 
 
 def look(page, section):
-    return page.evaluate("s => [...document.querySelectorAll(`#${s} canvas`)].map(c => c.toDataURL()).join()", section)
+    return page.evaluate("s => [...document.querySelectorAll(`#${s} canvas, #${s} .saying`)].map(c => c.toDataURL?.() ?? c.textContent).join()", section)
 
 
 # --- the encoder -----------------------------------------------------------------
@@ -130,6 +130,19 @@ def text_matches_the_numbers(b):
     for claim in (f"from {kb('tatty', 1):.0f} kB with no guessing to {kb('tatty', 0):.0f} kB", f"between {kb('blend', 1):.0f} kB and {kb('blend', 0):.1f} kB",
                   f"Out of {size['little'][1][2]:,} numbers, only {size['little'][1][1]} have"):
         assert claim in text, claim
+    more = page.evaluate("""async () => {
+      const [P, Q, C] = await Promise.all([import('./js/png.js'), import('./js/pictures.js'), import('./js/colours.js')]), out = {};
+      for (const name of ['tatty', 'list', 'landscape', 'blend']) {
+        const picture = await Q.getPicture(name);
+        out[name] = { count: C.countColours(picture) };
+        for (const most of [16, 256]) out[name][most] = [false, true].map(dots => P.encode(picture, { colours: C.fewerColours(picture, most, dots) }).file.length);
+      }
+      return out;
+    }""")
+    for claim in (f"shrinks from {kb('list', 0):.1f} kB to {more['list']['16'][0] / 1000:.1f} kB", f"Tatty has {more['tatty']['count']:,}",
+                  f"it's {more['blend']['16'][1] / 1000:.0f} kB instead of {more['blend']['16'][0] / 1000:.1f} kB", f"only {more['landscape']['count']} colours"):
+        assert claim in text, claim
+    assert more["blend"]["256"][0] > size["blend"][0][0], "a list of 256 should make the blend bigger"
     assert min(range(6), key=lambda i: size["list"][i][0]) == 1, "no guess should be smallest for the list"
 
 
@@ -153,6 +166,28 @@ def every_miss_adds_back(b):
     assert wrong == 0, wrong
 
 
+@check
+def lists_and_see_through_files(b):
+    """Pillow must get back the pixels that the page shows, for lists of every size and for four numbers a pixel."""
+    got = b.open().evaluate("""async () => {
+      const [P, Q, C] = await Promise.all([import('./js/png.js'), import('./js/pictures.js'), import('./js/colours.js')]), out = [];
+      for (const name of ['list', 'halfcat', 'littlecat']) {
+        const picture = await Q.getPicture(name);
+        for (const most of [2, 4, 16, 64, 256]) for (const dots of [false, true]) {
+          const colours = C.fewerColours(picture, most, dots);
+          out.push([`${name} ${most}`, [...P.encode(picture, { colours }).file], [...colours.picture.data], most]);
+        }
+        const clear = { ...picture, channels: 4, data: picture.data.map((v, i) => (i & 3) === 3 ? i / 4 & 255 : v) };
+        out.push([`${name} clear`, [...P.encode(clear).file], [...clear.data], 0]);
+      }
+      return out;
+    }""")
+    for name, file, pixels, most in got:
+        image = Image.open(io.BytesIO(bytes(file)))
+        assert image.convert("RGBA").tobytes() == bytes(pixels), name
+        assert not most or len(image.getpalette()) // 3 <= most, name
+
+
 # --- the page --------------------------------------------------------------------
 
 @check
@@ -163,7 +198,7 @@ def everything_does_something(b):
         buttons = page.locator(f"#{s} .versions button, #{s} .spots button, #{s} .steps button")
         for n in range(buttons.count()):
             press(page, s, "Reset")
-            if buttons.nth(n).text_content() in ("Sofa", "Play") or buttons.nth(n).get_attribute("aria-pressed") == "true" or buttons.nth(n).is_disabled():
+            if buttons.nth(n).text_content() in ("Sofa", "Play", "Save 100 times", "Save once", "The JPEG") or buttons.nth(n).get_attribute("aria-pressed") == "true" or buttons.nth(n).is_disabled():
                 continue
             before = look(page, s)
             buttons.nth(n).click()
@@ -210,6 +245,76 @@ def stepping(b):
 
 
 @check
+def saving_as_the_text_says(b):
+    page = b.open()
+    visit(page, "lossless")
+    press(page, "lossless", "Save once")
+    page.wait_for_timeout(500)
+    assert out(page, "lossless", "saves") == "1"
+    page.click("#lossless button:text-is('Save 100 times')")
+    page.wait_for_function("() => document.querySelector('#lossless [data-out=saves]').textContent === '100'", timeout=60000)
+    assert out(page, "lossless", "png") == "None at all" and float(out(page, "lossless", "jpeg").split()[0]) > 20, out(page, "lossless", "jpeg")
+    page.click("#lossless button:text-is('Save 100 times')")
+    page.wait_for_timeout(500)
+    page.click("#lossless button:text-is('Stop')")
+    page.wait_for_timeout(200)
+    at = out(page, "lossless", "saves")
+    page.wait_for_timeout(300)
+    assert 0 < int(at) < 100 and out(page, "lossless", "saves") == at
+
+
+@check
+def codes_are_right(b):
+    """The same total as Huffman's method worked out here, no code starting another, and odd words don't break it."""
+    page = b.open()
+    visit(page, "codes")
+    text = re.sub(r"<[^>]+>", "", (ROOT / "index.html").read_text())
+    for words in ("ROW ROW ROW YOUR BOAT", "BANANA", "a", "", "<b>&amp;</b>", "abcdefghijklmnopqrstuvwx", "aaaaaaaaaaaabbbbbbcccdde", "\U0001F431\U0001F431 cat"):
+        page.fill("#phrase", words)
+        page.wait_for_timeout(150)
+        counts = sorted(words.count(c) for c in set(words))
+        total = 0
+        while len(counts) > 1:
+            total += counts[0] + counts[1]
+            counts = sorted(counts[2:] + [counts[0] + counts[1]])
+        if total:
+            assert out(page, "codes", "short") == f"{total} bits", (words, total)
+            codes = page.eval_on_selector_all("#codes .codes span", "l => l.map(e => e.lastChild.textContent.trim())")
+            assert not any(a != c and c.startswith(a) for a in codes for c in codes), codes
+        if words.startswith("ROW"):
+            assert f"takes {total} bits instead of {len(words) * 8}" in text, (total, len(words) * 8)
+    page.click("#codes button:text-is('Reset')")
+    page.click("#codes button:text-is('Play')")
+    page.wait_for_selector("#codes button:text-is('Play')", timeout=15000)
+    assert page.text_content("#codes .saying").startswith("Done")
+
+
+@check
+def every_byte_explained(b):
+    page = b.open()
+    visit(page, "file")
+    parts = page.eval_on_selector_all("#file .bytes i", "l => l.map(e => +e.dataset.part)")
+    assert parts == sorted(parts) and str(len(parts)) == out(page, "file", "file").split()[0]
+    seen = []
+    while page.locator("#file button:text-is('Next')").is_enabled():
+        seen.append(page.text_content("#file .saying"))
+        page.click("#file button:text-is('Next')")
+        page.wait_for_timeout(60)
+    assert "Width: 40 pixels" in seen and "Height: 30 pixels" in seen and len(seen) == parts[-1], seen
+
+
+@check
+def wiping_as_the_text_says(b):
+    page = b.open()
+    visit(page, "clear")
+    before = out(page, "clear", "size")
+    page.check("#clear input[type=checkbox]")
+    page.wait_for_timeout(500)
+    text = re.sub(r"<[^>]+>", "", (ROOT / "index.html").read_text())
+    assert f"goes from {before} to {out(page, 'clear', 'size')}" in text, (before, out(page, "clear", "size"))
+
+
+@check
 def fits_the_screen(b):
     for width in (320, 390, 768, 1200):
         page = b.open(width=width)
@@ -228,7 +333,7 @@ def nothing_jumps(b):
             visit(page, s)
             tall = set()
             for button in page.locator(f"#{s} .versions button, #{s} .steps button").all() * 3:
-                if button.is_enabled():
+                if button.is_enabled() and button.text_content() != "Save 100 times":
                     button.click()
                 page.wait_for_timeout(60)
                 tall.add(page.eval_on_selector(f"#{s} .stage", "e => Math.round(e.getBoundingClientRect().height)"))
@@ -246,7 +351,7 @@ def links_modules_and_names(b):
     nameless = page.evaluate("""[...document.querySelectorAll('button, input, select, a[href], canvas[role=img]')]
       .filter(e => !(e.ariaLabel || e.labels?.[0]?.textContent || e.textContent || '').trim()).map(e => e.outerHTML.slice(0, 90))""")
     assert not nameless, nameless
-    long = [(f.name, n) for f in (ROOT / "js").glob("*.js") if f.name != "csp-report.js" for n, line in enumerate(f.read_text().splitlines(), 1) if len(line) > 160]
+    long = [(f.name, n) for f in (ROOT / "js").glob("*.js") if f.name not in ("csp-report.js", "jpeg.js") for n, line in enumerate(f.read_text().splitlines(), 1) if len(line) > 160]
     assert not long, f"lines over 160 characters: {long}"
 
 
