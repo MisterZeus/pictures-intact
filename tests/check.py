@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""Checks the page in a real browser. See README.md for how to run it.
+
+    python3 tests/check.py             every check
+    python3 tests/check.py links fits  only checks with these words in their name
+
+Any error in the console fails the check that caused it. Other sites are
+blocked, so running this never adds to the visitor count.
+"""
+
+import functools
+import http.server
+import io
+import re
+import sys
+import threading
+import traceback
+import zlib
+from pathlib import Path
+
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+SECTIONS = ("guess", "rows", "repeats")
+CHECKS = []
+
+
+def check(f):
+    CHECKS.append(f)
+    return f
+
+
+class Browser:
+    def __init__(self, chrome, base):
+        self.chrome, self.base, self.errors, self.contexts = chrome, base, [], []
+
+    def open(self, where="", width=390, height=800, **options):
+        context = self.chrome.new_context(viewport={"width": width, "height": height}, device_scale_factor=2, **options)
+        context.route(lambda url: not url.startswith((self.base, "data:", "blob:")), lambda route: route.abort())
+        self.contexts.append(context)
+        page = context.new_page()
+        page.on("pageerror", lambda e: self.errors.append(str(e)))
+        page.on("console", self.heard)
+        page.goto(self.base + where, wait_until="domcontentloaded")
+        page.wait_for_timeout(500)
+        return page
+
+    def heard(self, message):
+        address = message.location.get("url", "")
+        ours = not address.startswith("http") or address.startswith(self.base)
+        if message.type in ("error", "warning") and ours:
+            self.errors.append(message.text)
+
+
+# --- helpers -------------------------------------------------------------------
+
+def visit(page, section):
+    page.eval_on_selector(f"#{section} .stage", "e => e.scrollIntoView()")
+    page.wait_for_function("s => [...document.querySelectorAll(`#${s} dd`)].every(e => e.textContent && e.textContent !== '…')", arg=section, timeout=15000)
+    if section == "rows":
+        page.wait_for_timeout(1500)  # the rest of the files
+    page.wait_for_timeout(150)
+
+
+def out(page, section, name):
+    return page.text_content(f"#{section} [data-out={name}]")
+
+
+def press(page, section, name):
+    page.click(f"#{section} button:text-is(\"{name}\")")
+    page.wait_for_timeout(200)
+
+
+def look(page, section):
+    return page.evaluate("s => [...document.querySelectorAll(`#${s} canvas`)].map(c => c.toDataURL()).join()", section)
+
+
+# --- the encoder -----------------------------------------------------------------
+
+@check
+def other_programs_agree(b):
+    """zlib and Pillow must open every file, and get back exactly what went in."""
+    page = b.open()
+    got = page.evaluate("""async () => {
+      const [P, Q] = await Promise.all([import('./js/png.js'), import('./js/pictures.js')]), out = [];
+      for (const name in Q.PICTURES) {
+        const picture = await Q.getPicture(name);
+        for (const way of [undefined, 0, 1, 2, 3, 4]) out.push([name, [...P.encode(picture, { way }).file], way ? null : [...picture.data]]);
+      }
+      return out;
+    }""")
+    want = None
+    for name, file, pixels in got:
+        want = bytes(pixels) if pixels else want
+        assert Image.open(io.BytesIO(bytes(file))).convert("RGBA").tobytes() == want, name
+
+
+@check
+def awkward_bytes(b):
+    """Empty, tiny, random and very repetitive data, and data long enough for several blocks."""
+    got = b.open().evaluate("""async () => {
+      const { deflate } = await import('./js/deflate.js'), out = [];
+      let seed = 7;
+      const next = most => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % most; };
+      for (const size of [0, 1, 2, 3, 4, 258, 259, 300, 5000, 70000]) for (const most of [1, 2, 5, 40, 256]) {
+        const bytes = Uint8Array.from({ length: size }, () => next(most));
+        out.push([[...bytes], [...deflate(bytes).file]]);
+      }
+      return out;
+    }""")
+    for before, file in got:
+        assert zlib.decompress(bytes(file)) == bytes(before), len(before)
+
+
+@check
+def text_matches_the_numbers(b):
+    page = b.open(bypass_csp=True)
+    size = page.evaluate("""async () => {
+      const [P, Q] = await Promise.all([import('./js/png.js'), import('./js/pictures.js')]), out = {};
+      for (const name in Q.PICTURES) {
+        const picture = await Q.getPicture(name);
+        out[name] = [undefined, 0, 1, 2, 3, 4].map(way => { const made = P.encode(picture, { way }); return [made.file.length, made.pieces.length / 3, made.rows.length]; });
+      }
+      return out;
+    }""")
+    kb = lambda name, i: size[name][i][0] / 1000
+    text = re.sub(r"<[^>]+>", "", (ROOT / "index.html").read_text())
+    for claim in (f"from {kb('tatty', 1):.0f} kB with no guessing to {kb('tatty', 0):.0f} kB", f"between {kb('blend', 1):.0f} kB and {kb('blend', 0):.1f} kB",
+                  f"{size['little'][0][2]:,} bytes, and it turns into just {size['little'][1][1]:.0f} pieces. Guess first, and it's {size['little'][0][1]:.0f}"):
+        assert claim in text, claim
+    assert min(range(6), key=lambda i: size["list"][i][0]) == 1, "no guess should be smallest for the list"
+
+
+@check
+def every_miss_adds_back(b):
+    """What the close-up shows: the guess plus the miss is the pixel, for each guess."""
+    page = b.open()
+    wrong = page.evaluate("""async () => {
+      const [P, Q] = await Promise.all([import('./js/png.js'), import('./js/pictures.js')]);
+      const { w, h, data } = await Q.getPicture('tatty');
+      let wrong = 0;
+      for (const way of [0, 1, 2, 3, 4]) {
+        const { rows } = P.guessRows({ w, h, data }, way);
+        for (let i = 0; i < w * h * 3; i += 97) {
+          const y = Math.floor(i / 3 / w), x = Math.floor(i / 3) % w, k = i % 3, at = (u, v) => (u < 0 || v < 0 ? 0 : data[(v * w + u) * 4 + k]);
+          if (((P.guess(way, at(x - 1, y), at(x, y - 1), at(x - 1, y - 1)) + rows[y * (w * 3 + 1) + 1 + x * 3 + k]) & 255) !== at(x, y)) wrong++;
+        }
+      }
+      return wrong;
+    }""")
+    assert wrong == 0, wrong
+
+
+# --- the page --------------------------------------------------------------------
+
+@check
+def everything_does_something(b):
+    page = b.open()
+    for s in SECTIONS:
+        visit(page, s)
+        buttons = page.locator(f"#{s} .versions button, #{s} .spots button, #{s} .steps button")
+        for n in range(buttons.count()):
+            press(page, s, "Reset")
+            if buttons.nth(n).text_content() == "Sofa" or buttons.nth(n).get_attribute("aria-pressed") == "true" or buttons.nth(n).is_disabled():
+                continue
+            before = look(page, s)
+            buttons.nth(n).click()
+            page.wait_for_timeout(200)
+            assert look(page, s) != before, (s, buttons.nth(n).text_content())
+        for i in range(page.locator(f"#{s} input[type=range]").count()):
+            press(page, s, "Reset")
+            before = look(page, s)
+            page.locator(f"#{s} input[type=range]").nth(i).press("ArrowLeft")
+            page.wait_for_timeout(200)
+            assert look(page, s) != before, (s, "slider", i)
+        for name in page.eval_on_selector_all(f"#{s} select option", "l => l.map(o => o.value)"):
+            page.locator(f"#{s} select").first.select_option(name) if name in page.eval_on_selector(f"#{s} select", "e => [...e.options].map(o => o.value)") else None
+            page.wait_for_timeout(200)
+
+
+@check
+def stepping(b):
+    page = b.open()
+    visit(page, "repeats")
+    first = out(page, "repeats", "piece")
+    press(page, "repeats", "Next")
+    assert out(page, "repeats", "piece") != first
+    press(page, "repeats", "Back")
+    assert out(page, "repeats", "piece") == first
+    page.locator("#repeats .pieces i").nth(5).click()
+    page.wait_for_timeout(200)
+    assert out(page, "repeats", "piece").startswith("6 of")
+    page.click("#repeats canvas", position={"x": 345, "y": 255})
+    page.wait_for_timeout(200)
+    last, count = out(page, "repeats", "piece").split(" of ")
+    assert int(count) - int(last) < 5, (last, count)
+
+
+@check
+def fits_the_screen(b):
+    for width in (320, 390, 768, 1200):
+        page = b.open(width=width)
+        for s in SECTIONS:
+            visit(page, s)
+        wide = page.evaluate("document.documentElement.scrollWidth")
+        assert wide <= width, f"{wide} px wide on a {width} px screen"
+
+
+@check
+def nothing_jumps(b):
+    """Pressing anything must not change a section's height."""
+    for width in (320, 390):
+        page = b.open(width=width)
+        for s in SECTIONS:
+            visit(page, s)
+            tall = set()
+            for button in page.locator(f"#{s} .versions button, #{s} .steps button").all() * 3:
+                if button.is_enabled():
+                    button.click()
+                page.wait_for_timeout(60)
+                tall.add(page.eval_on_selector(f"#{s} .stage", "e => Math.round(e.getBoundingClientRect().height)"))
+            assert max(tall) - min(tall) <= 1, (width, s, tall)
+
+
+@check
+def links_modules_and_names(b):
+    page = b.open()
+    broken = page.evaluate("[...document.querySelectorAll('a[href^=\"#\"]')].filter(a => !document.querySelector(a.getAttribute('href'))).map(a => a.href)")
+    assert not broken, broken
+    html = (ROOT / "index.html").read_text()
+    missing = [f.name for f in (ROOT / "js").glob("*.js") if f.name not in html]
+    assert not missing, f"no modulepreload for {missing}"
+    nameless = page.evaluate("""[...document.querySelectorAll('button, input, select, a[href], canvas[role=img]')]
+      .filter(e => !(e.ariaLabel || e.labels?.[0]?.textContent || e.textContent || '').trim()).map(e => e.outerHTML.slice(0, 90))""")
+    assert not nameless, nameless
+    long = [(f.name, n) for f in (ROOT / "js").glob("*.js") if f.name != "csp-report.js" for n, line in enumerate(f.read_text().splitlines(), 1) if len(line) > 160]
+    assert not long, f"lines over 160 characters: {long}"
+
+
+@check
+def still_when_asked(b):
+    page = b.open(reduced_motion="reduce")
+    first = page.eval_on_selector(".hero-picture", "c => c.toDataURL()")
+    page.wait_for_timeout(700)
+    assert page.eval_on_selector(".hero-picture", "c => c.toDataURL()") == first and page.locator(".hero-pause").is_hidden()
+
+
+def main():
+    words = sys.argv[1:]
+    http.server.SimpleHTTPRequestHandler.log_message = lambda *a: None
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base, failed = f"http://127.0.0.1:{server.server_port}/", 0
+    with sync_playwright() as p:
+        chrome = p.chromium.launch(channel="chrome")
+        for f in CHECKS:
+            if words and not any(w in f.__name__ for w in words):
+                continue
+            b = Browser(chrome, base)
+            try:
+                f(b)
+                assert not b.errors, f"errors in the console: {b.errors[:3]}"
+                print(f"ok    {f.__name__}")
+            except Exception as e:
+                failed += 1
+                print(f"FAIL  {f.__name__}: {e if isinstance(e, AssertionError) and str(e) else traceback.format_exc()}")
+            for c in b.contexts:
+                c.close()
+        chrome.close()
+    print(f"{failed} failed" if failed else "All passed")
+    sys.exit(bool(failed))
+
+
+if __name__ == "__main__":
+    main()

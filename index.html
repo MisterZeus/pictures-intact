@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pictures, Intact: an interactive guide to PNG</title>
+  <meta name="description" content="See how PNG makes pictures smaller without losing a thing: an interactive guide in plain English.">
+  <!-- Before the policy: Chrome requests nothing below it until csp-report.js has run. -->
+  <link rel="stylesheet" href="style.css">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' https://gc.zgo.at; style-src 'self'; img-src 'self' data: https://greeky.goatcounter.com; connect-src 'self' https://greeky.report-uri.com https://greeky.goatcounter.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <script type="text/json" id="csp-report-uri">
+  {"keys" : ["blockedURI", "columnNumber", "disposition", "documentURI", "effectiveDirective", "lineNumber", "originalPolicy", "referrer", "sample", "sourceFile", "statusCode", "violatedDirective"],
+  "reportUri" : "https://greeky.report-uri.com/r/d/csp/enforce"}
+  </script>
+  <script src="js/csp-report.js"></script>
+  <link rel="canonical" href="https://greeky.org/pictures-intact/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://greeky.org/pictures-intact/">
+  <meta property="og:title" content="Pictures, Intact: an interactive guide to PNG">
+  <meta property="og:description" content="See how PNG makes pictures smaller without losing a thing: an interactive guide in plain English.">
+  <meta name="twitter:card" content="summary">
+  <!-- Every module main.js leads to, so they download together. Add new ones here. -->
+  <link rel="modulepreload" href="js/abbr-tips.js">
+  <link rel="modulepreload" href="js/address.js">
+  <link rel="modulepreload" href="js/charts.js">
+  <link rel="modulepreload" href="js/controls.js">
+  <link rel="modulepreload" href="js/deflate.js">
+  <link rel="modulepreload" href="js/demo.js">
+  <link rel="modulepreload" href="js/guesses.js">
+  <link rel="modulepreload" href="js/hero.js">
+  <link rel="modulepreload" href="js/main.js">
+  <link rel="modulepreload" href="js/picture-demo.js">
+  <link rel="modulepreload" href="js/pictures.js">
+  <link rel="modulepreload" href="js/png.js">
+  <link rel="modulepreload" href="js/qoi.js">
+  <link rel="modulepreload" href="js/sections.js">
+  <script data-goatcounter="https://greeky.goatcounter.com/count" async
+    src="https://gc.zgo.at/count.v5.js"
+    integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"
+    crossorigin="anonymous"></script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath fill=%22%23a8410f%22 d=%22M1 1h14v14H1z%22/%3E%3Cpath fill=%22%23f7cdb7%22 d=%22M4 1h2v14H4zM10 1h2v14h-2z%22/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="hero">
+  <a class="source-link" href="https://github.com/MisterZeus/pictures-intact"><svg
+      aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="16" height="16"><path fill="currentColor"
+        d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" /></svg>Source code</a>
+    <h1>Pictures, Intact</h1>
+    <canvas class="hero-picture" aria-hidden="true"></canvas>
+    <div class="hero-card">
+      <p>How PNG makes a picture smaller, and gives every pixel back.</p>
+    </div>
+  </header>
+
+  <main>
+    <noscript><p class="no-js">This page's demos need JavaScript, which is switched off. You can still read the text.</p></noscript>
+    <details class="contents">
+      <summary>Contents</summary>
+      <nav aria-label="Contents">
+        <ol start="2">
+          <li><a href="#guess">Guess the pixel</a></li>
+          <li><a href="#rows">A guess for every row</a></li>
+          <li><a href="#repeats">Seen this before</a></li>
+        </ol>
+      </nav>
+    </details>
+
+    <p class="intro">This page is being built. Here are its three middle sections, to try out. The rest will follow.</p>
+
+    <section class="demo" id="guess" data-section="guess">
+      <div class="text">
+        <h3>2. Guess the pixel</h3>
+        <p>To a computer, a picture is a grid of <abbr title="The tiny squares of one colour that make up a picture">pixels</abbr>. Each is three numbers from 0 to 255, for how much red, green and blue it has.</p>
+        <p>Pixels tend to look like the ones beside them. So a <strong>PNG</strong> doesn't store the pixel. It guesses it from the neighbours it already has, and stores how far the guess <em>missed</em> by. To open the file, a program makes the same guess and adds the miss. That gives the exact pixel back.</p>
+        <p>There are five guesses to choose from:</p>
+        <ul>
+          <li><strong>No guess</strong> stores the pixel as it is.</li>
+          <li><strong>Left</strong> copies the pixel to the left.</li>
+          <li><strong>Above</strong> copies the one above.</li>
+          <li><strong>Average</strong> goes halfway between those two.</li>
+          <li><strong>Closest</strong> works out where the colours seem to be heading, then uses whichever neighbour is closest to that.</li>
+        </ul>
+        <p>Nothing is smaller yet: it's still three numbers for each pixel. But now most of them are near zero, and that's what the next steps need.</p>
+        <p class="hint">Tap the picture to choose a pixel. <em>All the misses</em> shows what's left to store: grey is a perfect guess.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>PNG calls its guesses <a href="https://www.w3.org/TR/png-3/#9Filters">filters</a>: None, Sub, Up, Average and Paeth. The last is named after Alan Paeth. It adds left and above, takes away the corner, and picks the neighbour nearest to the answer.</p>
+          <p>Red, green and blue are guessed separately, so <em>Closest</em> can use a different neighbour for each. Average rounds down. Neighbours off the edge of the picture count as 0.</p>
+          <p>A miss can be anything from −255 to 255, which is too much for one byte. PNG wraps it round, so −1 is stored as 255. Adding it back wraps round too, so nothing is lost.</p>
+          <p>The misses are drawn four times stronger than they are.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="rows" data-section="rows">
+      <div class="text">
+        <h3>3. A guess for every row</h3>
+        <p>Which guess is best? It depends on the picture, and even on the part of it. So a PNG can use a different one for every row of pixels, and each row starts with a number that says which.</p>
+        <p>The format doesn't say how to choose. Most programs try all five on each row, and keep the one with the smallest misses. That's <em>Best for each row</em> here.</p>
+        <p>For the photo of Tatty, it works. <em>Average</em> wins nearly every row, and the file goes from 502 kB with no guessing to 396 kB. For the smooth blend, it's the difference between 62 kB and 1.5 kB.</p>
+        <p>Now try the shopping list, which uses a mix. The smallest file is the one with <em>no guess at all</em>. Most of the list is plain white paper, which is easy to store anyway, and guessing turns each letter's neat edges into something messier.</p>
+        <p>So “smallest misses” is only a rule of thumb. What counts is how well the next step can squeeze them.</p>
+        <p class="hint">Tap a bar to use that guess for the whole picture. Every size is a real PNG file, made on this page.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The rule adds up the misses in a row, ignoring any minus signs, and picks the smallest total. The PNG standard suggests it, and it's called the minimum sum of absolute differences.</p>
+          <p>For pictures with few colours, like the shopping list, the standard's advice is not to guess. Most programs would also store it as a list of colours, which is smaller again. A later section will cover that. Here, every file is in full colour, to keep the comparison fair.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="repeats" data-section="repeats">
+      <div class="text">
+        <h3>4. Seen this before</h3>
+        <p>This is where the file really shrinks. PNG looks through the numbers for anything it has seen before. Instead of storing it again, it says <em>go back this far, and copy this many</em>.</p>
+        <p>A copy can be up to 258 bytes long, and it takes only a few bytes to ask for one. This little landscape is 3,630 bytes, and it turns into just 274 pieces. Guess first, and it's 198.</p>
+        <p>Step through them. A copy can even run into what it's still writing. “Go back 3, copy 54” repeats one pixel 18 times.</p>
+        <p>Now choose the smooth blend, and switch between <em>Don't guess</em> and <em>Guess first</em>. No two of its pixels are the same, so on its own there's almost nothing to copy. But each one differs from the last by about the same amount. Guessing turns that into the same few numbers over and over. That's why PNG does both.</p>
+        <p>The little photo is harder. Real photos hardly ever repeat exactly, so there isn't much to copy.</p>
+        <p class="hint">Tap any piece in the list, or any part of the picture. The faint part isn't in the file yet.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>This is the first half of <a href="https://www.rfc-editor.org/rfc/rfc1951">DEFLATE</a>, which ZIP files use too. Looking back for repeats is called <a href="https://en.wikipedia.org/wiki/LZ77_and_LZ78">LZ77</a>, after Abraham Lempel and Jacob Ziv, who published it in 1977. A copy is at least 3 bytes long, and can go back up to 32,768.</p>
+          <p>The second half gives the commonest pieces the shortest codes. That's for the next section.</p>
+          <p>The list shows each byte that isn't copied. After guessing, those are misses, apart from the number at the start of each row, which says which guess it uses.</p>
+          <p>The pictures here are only 40 by 30 pixels, so that you can see each one.</p>
+        </details>
+      </div>
+    </section>
+
+    <p class="next">More to come. Our other pages include <a href="https://greeky.org/pictures-squeezed/">Pictures, Squeezed</a> (JPEG), <a href="https://greeky.org/quite-ok-formats/">Quite OK Formats</a> (QOI and QOA) and <a href="https://greeky.org/sound-intact/">Sound, Intact</a> (FLAC).</p>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Made by <a href="https://greeky.org/">Greeky</a>, along with some other
+      small tools. The <a href="https://github.com/MisterZeus/pictures-intact">source
+      code</a> is on GitHub. The model is Tatty (short for Tatiana).
+    </p>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
