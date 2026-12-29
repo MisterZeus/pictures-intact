@@ -54,17 +54,15 @@ const SECTIONS = {
     pictures: ["little", "littleblend", "littlecat"],
     layout: [
       {
-        chart: "picture", label: "The numbers being stored, as a picture, with the newest piece marked, and where it was copied from",
-        caption: "Orange is this piece. Blue is where it's copied from.",
+        chart: "picture", label: "The picture so far, with the newest part marked, and where it was copied from",
+        caption: "Orange is the newest part. Blue is what it copies.",
       },
+      { html: `<div class="canvas-actions steps"></div><div class="step"><p class="saying"></p><p class="exact"></p></div>` },
       { buttons: { plain: "Don't guess", guess: "Guess first" }, key: "first" },
       { controls: [] },
-      { html: `<div class="canvas-actions steps"></div>
-        <div class="pieces" tabindex="0" role="group" aria-label="The pieces of the file"></div>
-        <table class="meanings"><tbody><tr><th scope="row"></th><td></td></tr><tr><th scope="row"></th><td></td></tr></tbody></table>` },
     ],
-    readout: [["piece", "This piece"], ["bytes", "Bytes before"], ["pieces", "Pieces after"], ["copied", "Copied"]],
-    state: { picture: "little", first: "plain", piece: -1 },
+    readout: [["all", "Numbers in all"], ["full", "Stored in full"], ["copied", "Copied"]],
+    state: { picture: "little", first: "plain", step: -1 },
   },
 };
 

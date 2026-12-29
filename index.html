@@ -113,17 +113,19 @@
     <section class="demo" id="repeats" data-section="repeats">
       <div class="text">
         <h3>4. Seen this before</h3>
-        <p>This is where the file really shrinks. PNG looks through the numbers for anything it has seen before. Instead of storing it again, it says <em>go back this far, and copy this many</em>.</p>
-        <p>A copy can be up to 258 bytes long, and it takes only a few bytes to ask for one. This little landscape is 3,630 bytes, and it turns into just 274 pieces. Guess first, and it's 198.</p>
-        <p>Step through them. A copy can even run into what it's still writing. “Go back 3, copy 54” repeats one pixel 18 times.</p>
-        <p>Now choose the smooth blend, and switch between <em>Don't guess</em> and <em>Guess first</em>. No two of its pixels are the same, so on its own there's almost nothing to copy. But each one differs from the last by about the same amount. Guessing turns that into the same few numbers over and over. That's why PNG does both.</p>
-        <p>The little photo is harder. Real photos hardly ever repeat exactly, so there isn't much to copy.</p>
-        <p class="hint">Tap any piece in the list, or any part of the picture. The faint part isn't in the file yet.</p>
+        <p>This is where the file really shrinks. If PNG has seen something before, it copies it instead of storing it again.</p>
+        <p>Take “row, row, row your boat”. You could store it as “row, ”, then <em>go back 5 letters and copy 8</em>, then “ your boat”. PNG does the same with the numbers in a picture.</p>
+        <p>Press <em>Play</em> to watch. Nearly all of this little landscape is a copy of the row above, or of the pixel just before. Out of 3,630 numbers, only 108 have to be stored in full.</p>
+        <h4>Why guess first?</h4>
+        <p>Choose the <em>smooth blend</em>. No two of its pixels are the same, so there's almost nothing to copy. Now press <em>Guess first</em>. Each pixel differs from the last by about the same amount, so the misses are the same few numbers again and again. Those copy beautifully.</p>
+        <p>Real photos hardly ever repeat exactly, even after guessing. Try <em>Little Tatty</em> to see.</p>
+        <p class="hint">Tap the picture to jump to any part of it. The faint part isn't in the file yet.</p>
         <details class="extra">
           <summary>The technical bit</summary>
-          <p>This is the first half of <a href="https://www.rfc-editor.org/rfc/rfc1951">DEFLATE</a>, which ZIP files use too. Looking back for repeats is called <a href="https://en.wikipedia.org/wiki/LZ77_and_LZ78">LZ77</a>, after Abraham Lempel and Jacob Ziv, who published it in 1977. A copy is at least 3 bytes long, and can go back up to 32,768.</p>
-          <p>The second half gives the commonest pieces the shortest codes. That's for the next section.</p>
-          <p>The list shows each byte that isn't copied. After guessing, those are misses, apart from the number at the start of each row, which says which guess it uses.</p>
+          <p>This is the first half of <a href="https://www.rfc-editor.org/rfc/rfc1951">DEFLATE</a>, which ZIP files use too. Looking back for repeats is called <a href="https://en.wikipedia.org/wiki/LZ77_and_LZ78">LZ77</a>, after Abraham Lempel and Jacob Ziv, who published it in 1977.</p>
+          <p>A copy is 3 to 258 bytes long, and can go back up to 32,768. It can run into what it's still writing, as the boat does: it goes back 5 but copies 8. That's how one pixel becomes a whole row.</p>
+          <p>Each pixel is three numbers, and each row starts with one more, for its guess. Copies don't have to line up with pixels, so some of the counts here are rounded.</p>
+          <p>The second half of DEFLATE gives the commonest numbers and copies the shortest codes. That's for the next section.</p>
           <p>The pictures here are only 40 by 30 pixels, so that you can see each one.</p>
         </details>
       </div>

@@ -120,14 +120,15 @@ def text_matches_the_numbers(b):
       const [P, Q] = await Promise.all([import('./js/png.js'), import('./js/pictures.js')]), out = {};
       for (const name in Q.PICTURES) {
         const picture = await Q.getPicture(name);
-        out[name] = [undefined, 0, 1, 2, 3, 4].map(way => { const made = P.encode(picture, { way }); return [made.file.length, made.pieces.length / 3, made.rows.length]; });
+        out[name] = [undefined, 0, 1, 2, 3, 4].map(way => { const made = P.encode(picture, { way }); const { pieces } = made;
+          return [made.file.length, pieces.filter((_, i) => i % 3 === 2 && !pieces[i]).length, made.rows.length]; });
       }
       return out;
     }""")
     kb = lambda name, i: size[name][i][0] / 1000
     text = re.sub(r"<[^>]+>", "", (ROOT / "index.html").read_text())
     for claim in (f"from {kb('tatty', 1):.0f} kB with no guessing to {kb('tatty', 0):.0f} kB", f"between {kb('blend', 1):.0f} kB and {kb('blend', 0):.1f} kB",
-                  f"{size['little'][0][2]:,} bytes, and it turns into just {size['little'][1][1]:.0f} pieces. Guess first, and it's {size['little'][0][1]:.0f}"):
+                  f"Out of {size['little'][1][2]:,} numbers, only {size['little'][1][1]} have"):
         assert claim in text, claim
     assert min(range(6), key=lambda i: size["list"][i][0]) == 1, "no guess should be smallest for the list"
 
@@ -162,7 +163,7 @@ def everything_does_something(b):
         buttons = page.locator(f"#{s} .versions button, #{s} .spots button, #{s} .steps button")
         for n in range(buttons.count()):
             press(page, s, "Reset")
-            if buttons.nth(n).text_content() == "Sofa" or buttons.nth(n).get_attribute("aria-pressed") == "true" or buttons.nth(n).is_disabled():
+            if buttons.nth(n).text_content() in ("Sofa", "Play") or buttons.nth(n).get_attribute("aria-pressed") == "true" or buttons.nth(n).is_disabled():
                 continue
             before = look(page, s)
             buttons.nth(n).click()
@@ -183,18 +184,29 @@ def everything_does_something(b):
 def stepping(b):
     page = b.open()
     visit(page, "repeats")
-    first = out(page, "repeats", "piece")
+    saying = lambda: page.text_content("#repeats .saying")
+    first = saying()
+    assert first.startswith("Copy") and first.endswith("from the row above."), first
     press(page, "repeats", "Next")
-    assert out(page, "repeats", "piece") != first
+    assert saying() != first
     press(page, "repeats", "Back")
-    assert out(page, "repeats", "piece") == first
-    page.locator("#repeats .pieces i").nth(5).click()
+    assert saying() == first
+    page.click("#repeats canvas", position={"x": 20, "y": 3})
     page.wait_for_timeout(200)
-    assert out(page, "repeats", "piece").startswith("6 of")
-    page.click("#repeats canvas", position={"x": 345, "y": 255})
-    page.wait_for_timeout(200)
-    last, count = out(page, "repeats", "piece").split(" of ")
-    assert int(count) - int(last) < 5, (last, count)
+    assert saying() == "Repeat the last pixel 39 times.", saying()
+    press(page, "repeats", "Back")
+    assert saying().startswith("New") and page.is_disabled("#repeats button:text-is('Back')"), saying()
+    press(page, "repeats", "Play")
+    page.wait_for_timeout(1000)
+    press(page, "repeats", "Stop")
+    stopped = look(page, "repeats")
+    page.wait_for_timeout(500)
+    assert look(page, "repeats") == stopped
+    for picture in ("little", "littleblend", "littlecat"):
+        page.select_option("#repeats select", picture)
+        press(page, "repeats", "Play")
+        page.wait_for_selector("#repeats button:text-is('Play')", timeout=15000)
+        assert page.is_disabled("#repeats button:text-is('Next')"), picture
 
 
 @check

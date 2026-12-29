@@ -147,74 +147,68 @@ export class RowsSection extends PictureDemo {
   }
 }
 
+const STEP_TIME = 150, MOST_STEPS = 80;  // milliseconds, and how many steps Play takes at most
+
 /** 4. Seen this before. */
 export class RepeatsSection extends PictureDemo {
   setUp() {
     const row = this.$(".steps");
-    this.back = this.button(row, "Back", () => this.go(this.state.piece - 1));
-    this.next = this.button(row, "Next", () => this.go(this.state.piece + 1));
-    this.next.className = "main";
-    this.nextCopy = this.button(row, "Next copy", () => this.go(this.copyAfter(this.state.piece)));
-    this.list = this.$(".pieces");
-    this.list.addEventListener("click", e => {
-      // Firefox on Android may say the list itself was tapped, and a finger can land in a gap, so find the nearest.
-      let hit = e.target.closest("i"), least = 24;
-      if (!hit) {
-        for (const item of this.list.children) {
-          const { left, right, top, bottom } = item.getBoundingClientRect();
-          const away = Math.hypot(Math.max(left - e.clientX, 0, e.clientX - right), Math.max(top - e.clientY, 0, e.clientY - bottom));
-          if (away < least) { least = away; hit = item; }
-        }
-      }
-      if (!hit) return;
-      this.go([...this.list.children].indexOf(hit));
-      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      this.chart("picture").scrollIntoView({ block: "nearest", behavior: calm ? "instant" : "smooth" });
+    this.back = this.button(row, "Back", () => this.go(this.state.step - 1));
+    this.play = this.button(row, "Play", () => {
+      if (this.timer) return this.stop();
+      if (!this.steps) return;
+      const stride = Math.ceil(this.steps.length / MOST_STEPS);
+      this.state.step = 0;
+      this.play.textContent = "Stop";
+      this.timer = setInterval(() => {
+        this.state.step = Math.min(this.steps.length - 1, this.state.step + stride);
+        if (this.state.step === this.steps.length - 1) this.stop();
+        this.schedule();
+      }, STEP_TIME);
+      this.schedule();
     });
+    this.play.className = "main";
+    this.next = this.button(row, "Next", () => this.go(this.state.step + 1));
     this.onPoint("picture", (x, y) => {
-      if (!this.made) return;
-      const { w, h } = this.prepared.picture, { pieces } = this.made, at = Math.floor(y * h) * (w * 3 + 1) + 1 + Math.floor(x * w) * 3;
-      let piece = 0;
-      while (pieces[piece * 3 + 3] <= at) piece++;
-      this.go(piece);
+      if (!this.steps) return;
+      const { w, h } = this.prepared.picture, at = Math.floor(y * h) * (w * 3 + 1) + 1 + Math.floor(x * w) * 3;
+      this.go(this.steps.findLastIndex(step => step.at <= at));
     });
   }
 
-  go(piece) { if (piece >= 0) { this.state.piece = piece; this.schedule(); } }
-
-  /** The first copy after this piece, or -1. */
-  copyAfter(piece) {
-    const { pieces } = this.made;
-    for (let i = piece + 1; i * 3 < pieces.length; i++) if (pieces[i * 3 + 2]) return i;
-    return -1;
+  stop() {
+    clearInterval(this.timer);
+    this.timer = null;
+    this.play.textContent = "Play";
   }
+
+  go(step) { this.stop(); this.state.step = step; this.schedule(); }
 
   changed(key) {
-    if (key !== "piece") this.state.piece = -1;  // another list, so start again
+    this.stop();
+    this.state.step = -1;  // another list of steps, so start again
     super.changed(key);
   }
 
   show({ name, picture, image }, theme) {
     const { w, h } = picture, guessing = this.state.first === "guess", key = `${name} ${guessing}`, wide = w * 3 + 1;
     if (this.key !== key) {
-      this.made = encode(picture, { way: guessing ? undefined : 0 });
-      this.shown = guessing ? missesImage(picture, this.made.rows) : image;
-      const { pieces, rows } = this.made, items = [];
+      const { pieces, rows } = encode(picture, { way: guessing ? undefined : 0 });
+      this.shown = guessing ? missesImage(picture, rows) : image;
+      this.steps = [];  // each copy, and each run of new numbers
       for (let i = 0; i < pieces.length; i += 3) {
-        const [at, length, back] = [pieces[i], pieces[i + 1], pieces[i + 2]];
-        items.push(back ? `<i class="copy">copy ${length}</i>` : `<i>${guessing && at % wide ? numberText(signed(rows[at])) : rows[at]}</i>`);
+        const [at, length, back] = [pieces[i], pieces[i + 1], pieces[i + 2]], last = this.steps.at(-1);
+        if (!back && last && !last.back) last.length++;
+        else this.steps.push({ at, length, back });
       }
-      this.list.innerHTML = items.join("");
-      this.list.scrollTop = 0;
+      this.total = rows.length;
       this.key = key;
     }
-    const { pieces, rows } = this.made, count = pieces.length / 3;
-    if (this.state.piece < 0) {  // start partway down, where there's some picture to see, with a copy from another row
-      let start = 0;
-      while (start < count - 1 && !(pieces[start * 3] > rows.length * 0.4 && pieces[start * 3 + 2] >= wide)) start++;
-      this.state.piece = start < count - 1 ? start : Math.max(0, this.copyAfter(-1));
+    const { steps, total } = this;
+    if (this.state.step < 0) {  // start partway down, where there's some picture to see, with a copy of the row above
+      this.state.step = Math.max(0, steps.findIndex(({ at, back }) => at > total * 0.4 && back === wide));
     }
-    const { piece } = this.state, [at, length, back] = pieces.slice(piece * 3, piece * 3 + 3);
+    const { at, length, back } = steps[this.state.step];
 
     const [ctx, cw, ch] = prepare(this.chart("picture")), sx = cw / w, sy = ch / h;
     ctx.imageSmoothingEnabled = false;
@@ -230,7 +224,7 @@ export class RepeatsSection extends PictureDemo {
     };
     ctx.globalAlpha = 0.82;  // cover what isn't in the file yet
     ctx.fillStyle = theme.bg;
-    for (const [y, from, to] of spans(at + length, rows.length)) {
+    for (const [y, from, to] of spans(at + length, total)) {
       const top = Math.round(y * sy);  // whole numbers, so no lines show between the rows
       ctx.fillRect(from * sx, top, (to - from) * sx, Math.round((y + 1) * sy) - top);
     }
@@ -242,37 +236,22 @@ export class RepeatsSection extends PictureDemo {
         for (const [y, from, to] of list) ctx.strokeRect(from * sx, y * sy, (to - from) * sx, sy);
       }
     };
-    const target = spans(at, at + length), source = back ? spans(at - back, at - back + Math.min(length, back)) : [];
-    mark(source, "#257de0");
-    mark(target, "#c2410c");
+    if (back) mark(spans(at - back, at - back + Math.min(length, back)), "#257de0");
+    mark(spans(at, at + length), "#c2410c");
 
-    const list = this.list, item = list.children[piece];
-    list.querySelector(".now")?.classList.remove("now");
-    item.classList.add("now");
-    // Only move the list if the marked piece is out of sight, so a tapped one stays under the finger.
-    if (item.offsetTop < list.scrollTop || item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight) {
-      list.scrollTop = item.offsetTop - list.clientHeight / 2;
-    }
-    const place = byte => {
-      const y = Math.floor(byte / wide), i = byte % wide - 1;
-      return i < 0 ? `the start of row ${y + 1}` : `the ${["red", "green", "blue"][i % 3]} of pixel ${Math.floor(i / 3) + 1}, row ${y + 1}`;
-    };
-    const meaning = back ? [
-      ["Go back", `${number(back)} byte${back > 1 ? "s" : ""}, to ${place(at - back)}`],
-      ["Copy", `${number(length)} bytes, starting at ${place(at)}${back < length ? ". It repeats itself" : ""}`],
-    ] : [
-      ["New byte", at % wide ? `${guessing ? `A miss of ${numberText(signed(rows[at]))}` : rows[at]}` : `Guess number ${rows[at]}: ${GUESSES[rows[at]]}`],
-      ["Where", `It's ${place(at)}`],
-    ];
-    this.stage.querySelectorAll(".meanings tr").forEach((tr, i) => [...tr.children].forEach((cell, k) => (cell.textContent = meaning[i][k])));
-    this.back.disabled = piece === 0;
-    this.next.disabled = piece === count - 1;
-    this.nextCopy.disabled = this.copyAfter(piece) < 0;
-    let copied = 0;
-    for (let i = 0; i < pieces.length; i += 3) if (pieces[i + 2]) copied += pieces[i + 1];
-    this.out("piece", `${number(piece + 1)} of ${number(count)}`);
-    this.out("bytes", number(rows.length));
-    this.out("pieces", number(count));
-    this.out("copied", `${Math.round(copied / rows.length * 100)}% of the bytes`);
+    const things = n => (n < 6 ? `${n} number${n > 1 ? "s" : ""}` : `${n % 3 ? "about " : ""}${number(n / 3)} pixels`);
+    const up = Math.round(back / wide), about = back % wide ? "about " : "";
+    const saying = !back ? `New: ${things(length)}, stored in full.`
+      : back === 1 ? `Repeat the last number ${number(length)} times.`
+        : back === 3 && length >= 6 ? `Repeat the last pixel ${length % 3 ? "about " : ""}${number(length / 3)} times.`
+          : `Copy ${things(length)} from ${up === 0 ? "just before" : up === 1 ? (about ? "about one row up" : "the row above") : `${about}${up} rows up`}.`;
+    this.$(".saying").textContent = saying;
+    this.$(".exact").textContent = back ? `In the file: go back ${number(back)}, copy ${number(length)}` : "In the file: the numbers themselves";
+    this.back.disabled = this.state.step === 0;
+    this.next.disabled = this.state.step === steps.length - 1;
+    const inFull = steps.reduce((sum, step) => sum + (step.back ? 0 : step.length), 0);
+    this.out("all", number(total));
+    this.out("full", number(inFull));
+    this.out("copied", `${number(total - inFull)} (${Math.round((1 - inFull / total) * 100)}%)`);
   }
 }

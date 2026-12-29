@@ -11,6 +11,7 @@
 | Encoder | Our own, in JavaScript, DEFLATE included. A browser's own doesn't say what it chose |
 | Against QOI | A link to Quite OK Formats, which has a section on it |
 | Accent colour | Rust. The siblings already have red, teal, raspberry, amber, violet, blue and green |
+| Section 4 | Shows pixels and plain sentences, not a list of bytes, which was clunky. New numbers in a row count as one step |
 | Licence | Mozilla Public License 2.0 |
 
 ## 2. Sections
