@@ -135,7 +135,7 @@ def text_matches_the_numbers(b):
       for (const name of ['tatty', 'list', 'landscape', 'blend']) {
         const picture = await Q.getPicture(name);
         out[name] = { count: C.countColours(picture) };
-        for (const most of [16, 256]) out[name][most] = [false, true].map(dots => P.encode(picture, { colours: C.fewerColours(picture, most, dots) }).file.length);
+        for (const most of [16, 256]) out[name][most] = [false, true].map(dots => P.encode(picture, { colours: C.useColours(picture, C.chooseColours(picture, most), dots) }).file.length);
       }
       return out;
     }""")
@@ -174,7 +174,7 @@ def lists_and_see_through_files(b):
       for (const name of ['list', 'halfcat', 'littlecat']) {
         const picture = await Q.getPicture(name);
         for (const most of [2, 4, 16, 64, 256]) for (const dots of [false, true]) {
-          const colours = C.fewerColours(picture, most, dots);
+          const colours = C.useColours(picture, C.chooseColours(picture, most), dots);
           out.push([`${name} ${most}`, [...P.encode(picture, { colours }).file], [...colours.picture.data], most]);
         }
         const clear = { ...picture, channels: 4, data: picture.data.map((v, i) => (i & 3) === 3 ? i / 4 & 255 : v) };
@@ -324,6 +324,19 @@ def colours_slider_keeps_up(b):
     page.select_option("#colours select", "tatty")
     page.wait_for_timeout(1500)
     assert look(page, "colours") == before, "coming back to a picture should look the same"
+
+
+@check
+def striking_colours_survive(b):
+    """With four colours, the shopping list must keep its white paper, blue bar, red writing and green writing."""
+    page = b.open()
+    white, blue, red, green = page.evaluate("""async () => {
+      const [Q, C] = await Promise.all([import('./js/pictures.js'), import('./js/colours.js')]);
+      const list = [...C.chooseColours(await Q.getPicture('list'), 4)], all = [0, 3, 6, 9].map(i => list.slice(i, i + 3));
+      const most = f => all.reduce((best, c) => (f(c) > f(best) ? c : best));
+      return [most(c => Math.min(...c)), most(([r, g, b]) => b - r), most(([r, g, b]) => r - g), most(([r, g, b]) => g - (r + b) / 2)];
+    }""")
+    assert min(white) >= 254 and blue[2] > blue[0] + 80 and red[0] > red[1] + 100 and green[1] > max(green[0], green[2]) + 15, (white, blue, red, green)
 
 
 @check

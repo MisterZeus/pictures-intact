@@ -195,15 +195,16 @@
       <div class="text">
         <h3>7. Fewer colours</h3>
         <p>If a picture only has a few colours, there's a better way. Make a list of them once. Then each pixel only has to say which one on the list it is.</p>
-        <p>With 16 colours, that's half a byte for each pixel instead of three bytes. The shopping list shrinks from 14.8 kB to 3.7 kB, and you'd struggle to see the difference.</p>
+        <p>With 16 colours, that's half a byte for each pixel instead of three bytes. The shopping list shrinks from 14.8 kB to 3.6 kB, and you'd struggle to see the difference.</p>
         <p>But there <em>is</em> a difference, unless all the colours fit. PNG never loses anything, but choosing fewer colours before you save does. A list can hold 256 at most, and the photo of Tatty has 130,052.</p>
-        <p>Mixing the colours in tiny dots hides some of the damage. It also makes the file bigger, as dots don't repeat neatly. For the smooth blend with 16 colours, it's 31 kB instead of 0.6 kB.</p>
+        <p>With only 4, somebody has to choose well. White, blue, red and green cover most of the shopping list, so the black writing borrows the nearest.</p>
+        <p>Mixing the colours in tiny dots hides some of the damage. It also makes the file bigger, as dots don't repeat neatly. For the smooth blend with 16 colours, it's 30 kB instead of 0.8 kB.</p>
         <p>In fact, the smooth blend is best left alone. With all its colours it's 1.5 kB, and a list of 256 makes it <em>bigger</em>.</p>
         <p class="hint">Try the drawn landscape too. It has only 32 colours, so at 32 it loses nothing.</p>
         <details class="extra">
           <summary>The technical bit</summary>
           <p>The list is called a palette. With up to 2, 4 or 16 colours, each pixel takes 1, 2 or 4 bits, and otherwise 8. The numbers on a list are just places, so guessing them from their neighbours rarely helps. These files don't guess.</p>
-          <p>PNG doesn't say how to choose the colours. This page splits them into groups by <a href="https://en.wikipedia.org/wiki/Median_cut">median cut</a>, then nudges each to the middle of its group. The dots are Floyd–Steinberg dithering. <a href="https://greeky.org/helpful-noise/">Helpful Noise</a> is all about dots like these.</p>
+          <p>PNG doesn't say how to choose the colours. A common way is <a href="https://en.wikipedia.org/wiki/Median_cut">median cut</a>, but that goes by how many pixels there are, so a little red writing can vanish. This page adds one colour at a time, whichever helps most, judged by how different they look (in <a href="https://bottosson.github.io/posts/oklab/">Oklab</a>). Then it nudges each to the middle of the colours that use it. The dots are Floyd–Steinberg dithering. <a href="https://greeky.org/helpful-noise/">Helpful Noise</a> is all about dots like these.</p>
           <p>Programs that promise to shrink your PNGs a lot usually do this. It's worth knowing, as it's the one kind of shrinking that can't be undone.</p>
         </details>
       </div>

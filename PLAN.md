@@ -41,7 +41,8 @@
   Code lengths come from package-merge. There's a new block, with new codes, every 16,384 pieces.
 
 - **Saving 100 times** (section 1) moves the picture 1 to 15 pixels before each save, as Pictures, Squeezed does. The pictures are 240 by 180, to be quick.
-- **Lists of colours** come from median cut, with three passes to settle, and Floyd-Steinberg dots. A list of 256 makes the smooth blend
+- **Lists of colours** are chosen one at a time, by which helps most in Oklab, then settled as in k-means. A colour's say grows with the square
+  root of its pixels. Median cut came first, but with 4 colours it turned the shopping list's red, green and black into one brown. Dots are Floyd-Steinberg. A list of 256 makes the smooth blend
   bigger than full colour does.
 - **The *Colours* slider** lagged on a phone, so its work is done on another thread, and a newer move stops
   an older one. Every size is kept once worked out, and the slider's other stops are worked out ahead.

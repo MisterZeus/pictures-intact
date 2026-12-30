@@ -3,12 +3,12 @@
 // first, then works ahead through the slider's other stops. Nothing is worked out twice while a picture is chosen,
 // and sizes are never worked out twice at all.
 
-import { countColours, fewerColours } from "./colours.js";
+import { chooseColours, countColours, useColours } from "./colours.js";
 import { encode } from "./png.js";
 
 const STOPS = [2, 4, 8, 16, 32, 64, 128, 256];
 const sizes = new Map();  // by picture, colours and dots
-let latest = 0, picture, lists;
+let latest = 0, picture, chosen, lists;
 
 onmessage = async ({ data: { name, newPicture, most, dots } }) => {
   const mine = ++latest;
@@ -19,6 +19,7 @@ onmessage = async ({ data: { name, newPicture, most, dots } }) => {
   };
   if (newPicture) {
     picture = newPicture;
+    chosen = new Map();
     lists = new Map();
     postMessage({ name, count: countColours(picture) });
   }
@@ -27,7 +28,11 @@ onmessage = async ({ data: { name, newPicture, most, dots } }) => {
       const key = `${stop} ${withDots}`;
       if (lists.has(key)) continue;
       if (await overtaken()) return;
-      const made = fewerColours(picture, stop, withDots), before = picture.data, after = made.picture.data;
+      if (!chosen.has(stop)) {
+        chosen.set(stop, chooseColours(picture, stop));
+        if (await overtaken()) return;
+      }
+      const made = useColours(picture, chosen.get(stop), withDots), before = picture.data, after = made.picture.data;
       let change = 0;
       for (let i = 0; i < before.length; i++) change += Math.abs(before[i] - after[i]);
       lists.set(key, { list: made.list, index: made.index });
