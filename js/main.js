@@ -159,7 +159,7 @@ const SECTIONS = {
       { html: STEPS },
       { chart: "bars", type: "tall", label: "The size of the file, and the time it took, for each way of squeezing" },
     ],
-    readout: [["raw", "Plain"], ["saved", "Best against usual"], ["slower", "Time against usual"]],
+    readout: [["raw", "Plain"], ["saved", "Last against usual"], ["slower", "And it took"]],
     state: { picture: "landscape" },
   },
   damage: {

@@ -32,6 +32,8 @@ onmessage = async ({ data }) => {
       () => (best = everyGuess(picture)),
       () => weighUp(picture, best, { way: wayOf(best) }),
     ];
+    // A browser runs code slowly until it has seen it a few times, so warm up first, or the quickest way looks slow.
+    for (let i = 0; i < 3; i++) { levels[0](); levels[1](); }
     levels.forEach((make, level) => {
       const start = performance.now(), { file } = make();
       postMessage({ name: data.name, level, size: file.length, time: performance.now() - start });

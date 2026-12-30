@@ -138,8 +138,8 @@ export class HarderSection extends PictureDemo {
     const done = results.length === LEVELS.length, usual = results[1], last = results[4];
     this.go.disabled = started && !done;
     this.out("raw", fileSize(picture.w * picture.h * 3));
-    this.out("saved", done ? percentText(1 - last.size / usual.size) : "–");
-    this.out("slower", done ? `${number(last.time / usual.time)} times` : "–");
+    this.out("saved", done ? `${percentText(1 - last.size / usual.size)} smaller` : "–");
+    this.out("slower", done ? `${number(last.time / usual.time)} times as long` : "–");
   }
 }
 
