@@ -43,7 +43,8 @@
 - **Saving 100 times** (section 1) moves the picture 1 to 15 pixels before each save, as Pictures, Squeezed does. The pictures are 240 by 180, to be quick.
 - **Lists of colours** come from median cut, with three passes to settle, and Floyd-Steinberg dots. A list of 256 makes the smooth blend
   bigger than full colour does.
-- **The *Colours* slider** lagged on a phone, so its work is done on another thread, and a newer move stops an older one.
+- **The *Colours* slider** lagged on a phone, so its work is done on another thread, and a newer move stops
+  an older one. Every size is kept once worked out, and the slider's other stops are worked out ahead.
 - **Cut-outs** (section 8): leaving the hidden colours in takes 438 kB, and wiping them 190 kB.
 
 ## 4. Pictures

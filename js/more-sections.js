@@ -261,32 +261,31 @@ export class FileSection extends PictureDemo {
 /** 7. Fewer colours. */
 export class ColoursSection extends PictureDemo {
   arrive() {
-    this.latest = 0;
-    this.whole = {};  // what's known about the picture itself
-    this.versions = [{}, {}];  // plain, and with dots
+    this.known = new Map();  // sizes and changes, by picture, colours and dots. Kept for good, as they never change
+    this.images = new Map();  // how each looks, for the chosen picture only, as these are big
     this.worker = new Worker(new URL("./colours-worker.js", import.meta.url), { type: "module" });
-    this.worker.onmessage = ({ data: { id, version, picture, ...rest } }) => {
-      if (id !== this.latest) return;
-      if (picture) rest.image = bitmap(picture);
-      Object.assign(version === undefined ? this.whole : this.versions[version], rest);
-      this.schedule();
+    this.worker.onmessage = ({ data: { name, most, dots, picture, ...facts } }) => {
+      const key = most ? `${name} ${most} ${dots}` : name;
+      this.known.set(key, { ...this.known.get(key), ...facts });
+      if (picture && name === this.asked) this.images.set(key, bitmap(picture));
+      if (name === this.asked && (!most || most === this.state.most)) this.schedule();
     };
     this.worker.onerror = () => { this.$(".note").textContent = "Your browser can't run this one. A newer one could."; };
   }
 
   show({ name, picture, image }, theme) {
-    const { most } = this.state, dots = this.state.dots === "dots", key = `${name} ${most}`;
+    const { most } = this.state, dots = this.state.dots === "dots", key = `${name} ${most} ${dots}`;
     if (this.key !== key) {
       const isNew = this.asked !== name;
-      if (isNew) { this.whole = {}; this.versions = [{}, {}]; }
-      for (const version of this.versions) version.size = undefined;  // the last picture stays until the next is ready
-      this.worker.postMessage({ id: ++this.latest, newPicture: isNew ? picture : null, most, dots });
+      if (isNew) { this.images.clear(); this.last = null; }
+      this.worker.postMessage({ name, newPicture: isNew ? picture : null, most, dots });
       this.asked = name;
       this.key = key;
     }
-    const now = this.versions[+dots];
+    const facts = key => this.known.get(key) ?? {}, now = facts(key), whole = facts(name);
+    this.last = this.images.get(key) ?? this.last;  // the last picture stays until the next is ready
     let [ctx, w, h] = prepare(this.chart("picture"));
-    ctx.drawImage(now.image ?? image, 0, 0, w, h);
+    ctx.drawImage(this.last ?? image, 0, 0, w, h);
     [ctx, w, h] = prepare(this.chart("list"));
     const count = (now.list?.length ?? 0) / 3, across = Math.min(count, 32), down = Math.ceil(count / across);
     for (let i = 0; i < count; i++) {
@@ -294,7 +293,8 @@ export class ColoursSection extends PictureDemo {
       ctx.fillRect(i % across * w / across, Math.floor(i / across) * h / down, w / across + 0.5, h / down + 0.5);
     }
     [ctx, w, h] = prepare(this.chart("sizes"));
-    const sizes = [this.whole.full, ...this.versions.map(v => v.size)], biggest = Math.max(...sizes.map(size => size ?? 0)), tall = h / 3;
+    const sizes = [whole.full, ...[false, true].map(withDots => facts(`${name} ${most} ${withDots}`).size)];
+    const biggest = Math.max(...sizes.map(size => size ?? 0)), tall = h / 3;
     ["Full colour", "A list, plain", "A list, with dots"].forEach((label, i) => {
       const here = i === (dots ? 2 : 1);
       if (here) { ctx.fillStyle = theme.faint; ctx.fillRect(0, i * tall, w, tall); }
@@ -307,7 +307,7 @@ export class ColoursSection extends PictureDemo {
       ctx.fillStyle = i ? theme.accent : theme.muted;
       if (sizes[i]) ctx.fillRect(10, i * tall + 27, Math.max(2, sizes[i] / biggest * (w - 20)), 9);
     });
-    this.out("count", this.whole.count ? number(this.whole.count) : "…");
+    this.out("count", whole.count ? number(whole.count) : "…");
     this.out("used", count ? number(count) : "…");
     this.out("change", now.change ? `${now.change.toFixed(1)} out of 255` : now.change === 0 ? "None: they all fit" : "…");
   }

@@ -313,6 +313,17 @@ def colours_slider_keeps_up(b):
     page.wait_for_timeout(4000)
     assert out(page, "colours", "used") == "64" and out(page, "colours", "count") == "130,052", out(page, "colours", "used")
     print("      slider's longest wait:", round(longest), "ms")
+    page.wait_for_timeout(16000)  # the other stops, worked out ahead
+    for v in range(1, 9):
+        page.evaluate("v => { const e = document.querySelector('#colours input[type=range]'); e.value = v; e.dispatchEvent(new Event('input')); }", v)
+        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        assert out(page, "colours", "used") == str(2 ** v) and out(page, "colours", "change") != "…", v
+    before = look(page, "colours")
+    page.select_option("#colours select", "list")
+    page.wait_for_timeout(1500)
+    page.select_option("#colours select", "tatty")
+    page.wait_for_timeout(1500)
+    assert look(page, "colours") == before, "coming back to a picture should look the same"
 
 
 @check
