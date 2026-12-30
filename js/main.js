@@ -216,7 +216,7 @@ const SECTIONS = {
         { kind: "toggle", key: "harder", label: "Try harder" },
       ] },
       { chart: "close", type: "two", names: ["Original", "New PNG"], label: "The marked part, much larger, before and after" },
-      { html: `<div class="inside" hidden><table><caption>Inside your file</caption>
+      { html: `<div class="inside" tabindex="0" role="group" aria-label="Inside your file" hidden><table><caption>Inside your file</caption>
         <thead><tr><th scope="col">Part</th><th scope="col">What it is</th><th scope="col">Size</th></tr></thead><tbody></tbody></table></div>` },
     ],
     readout: [["shape", "Pixels"], ["before", "Your file"], ["raw", "Plain"], ["png", "New PNG"], ["change", "Average change"]],

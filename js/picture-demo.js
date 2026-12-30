@@ -5,6 +5,7 @@
 
 import { bitmap, drawOutline, prepare, themeColours } from "./charts.js";
 import { Demo, number } from "./demo.js";
+import { makeFile } from "./files.js";
 import { getPicture, PICTURES } from "./pictures.js";
 
 const GETTING = "Getting the picture…", LOST = "The picture didn't arrive. Check your connection, then choose it again.";
@@ -63,10 +64,28 @@ export class PictureDemo extends Demo {
   /** Where the picture comes from. Section 14 has one of its own. */
   fetchPrepared(name) { return getPrepared(name); }
 
+  /** A PNG file of a picture, or null if it isn't ready yet. When it is, this demo draws again. Don't change what it gives. */
+  fileOf({ name, picture }, options) {
+    const key = `${name} ${JSON.stringify(options)}`;
+    this.files ??= new Map();
+    if (!this.files.has(key)) {
+      this.files.set(key, null);
+      makeFile(name, picture, options).then(made => { this.files.set(key, made); this.schedule(); });
+    }
+    return this.files.get(key);
+  }
+
   /** The page parts are in place: listen for taps and add buttons here. */
   setUp() {}
 
   chart(name) { return this.$(`[data-chart=${name}]`); }
+
+  /** Say what a chart shows, for readers who can't see it. */
+  describe(name, words) {
+    const canvas = this.chart(name);
+    canvas.dataset.label ??= canvas.ariaLabel;
+    canvas.ariaLabel = `${canvas.dataset.label}. ${words}`;
+  }
 
   /** The reader has chosen a place, given as shares of the width and height. */
   choosePlace() {}

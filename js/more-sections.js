@@ -132,11 +132,7 @@ export class CodesSection extends PictureDemo {
     this.out("short", joined === joins.length && joins.length ? `${bits} bits` : "Not finished");
 
     // The real thing: the codes from the middle of a file.
-    if (this.made !== name) {
-      const { blocks } = encode(picture);
-      this.lengths = blocks[blocks.length >> 1].main;
-      this.made = name;
-    }
+    const blocks = this.fileOf({ name, picture }, {})?.blocks, lengths = blocks?.[blocks.length >> 1].main ?? new Uint8Array(256);
     [ctx, w, h] = prepare(this.chart("lengths"));
     const most = 100, start = 52, wide = (w - start - 8) / (most * 2 + 1), bottom = h - 24;
     ctx.font = `12px ${theme.font}`;
@@ -150,7 +146,7 @@ export class CodesSection extends PictureDemo {
       ctx.fillText(`${bits} bits`, 8, at + 4);
     }
     for (let miss = -most; miss <= most; miss++) {
-      const bits = this.lengths[miss & 255];
+      const bits = lengths[miss & 255];
       ctx.fillStyle = theme.accent;
       ctx.fillRect(start + (miss + most) * wide, bottom - bits / 15 * (bottom - 18), wide + 0.2, bits / 15 * (bottom - 18));
     }
@@ -159,7 +155,7 @@ export class CodesSection extends PictureDemo {
       ctx.textAlign = "center";
       ctx.fillText(miss > 0 ? `+${miss}` : `${miss}`.replace("-", "\u2212"), start + (miss + most + 0.5) * wide, h - 6);
     }
-    this.out("none", this.lengths[0] ? plural(this.lengths[0], "bit") : "Never used");
+    this.out("none", !blocks ? "…" : lengths[0] ? plural(lengths[0], "bit") : "Never used");
   }
 }
 
@@ -295,7 +291,9 @@ export class ColoursSection extends PictureDemo {
     [ctx, w, h] = prepare(this.chart("sizes"));
     const sizes = [whole.full, ...[false, true].map(withDots => facts(`${name} ${most} ${withDots}`).size)];
     const biggest = Math.max(...sizes.map(size => size ?? 0)), tall = h / 3;
-    ["Full colour", "A list, plain", "A list, with dots"].forEach((label, i) => {
+    const labels = ["Full colour", "A list, plain", "A list, with dots"];
+    this.describe("sizes", labels.map((label, i) => `${label}: ${sizes[i] ? fileSize(sizes[i]) : "not ready"}`).join(", "));
+    labels.forEach((label, i) => {
       const here = i === (dots ? 2 : 1);
       if (here) { ctx.fillStyle = theme.faint; ctx.fillRect(0, i * tall, w, tall); }
       ctx.font = `${here ? 600 : 400} 14px ${theme.font}`;
@@ -331,8 +329,7 @@ export class ClearSection extends PictureDemo {
           if (wipe) for (let k = 0; k < 3; k++) cut[i + k] = colours[i + k] = 0;
         }
       }
-      const { file } = encode({ w, h, channels: 4, data: cut });
-      this.made[key] = { clear, size: file.length, cut: bitmap({ w, h, data: cut }), colours: bitmap({ w, h, data: colours }) };
+      this.made[key] = { clear, picture: { w, h, channels: 4, data: cut }, cut: bitmap({ w, h, data: cut }), colours: bitmap({ w, h, data: colours }) };
     }
     const made = this.made[key];
     let [ctx, wide, high] = prepare(this.chart("picture"));
@@ -350,6 +347,7 @@ export class ClearSection extends PictureDemo {
     ctx.drawImage(made.cut, x, y, across, across * high / wide, 0, 0, wide, high);
     this.out("clear", `${number(made.clear)} of ${number(w * h)}`);
     this.out("hidden", wipe ? "No" : "Yes, all of them");
-    this.out("size", fileSize(made.size));
+    const file = this.fileOf({ name: `cut out, ${key}`, picture: made.picture }, {})?.file;
+    this.out("size", file ? fileSize(file.length) : "…");
   }
 }

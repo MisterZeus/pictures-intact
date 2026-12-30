@@ -2,6 +2,7 @@
 
 import { bitmap, drawOutline, inkOn, numberText, prepare } from "./charts.js";
 import { number } from "./demo.js";
+import { makeFile } from "./files.js";
 import { GUESSES } from "./guesses.js";
 import { fileSize, PictureDemo } from "./picture-demo.js";
 import { analyse, rebuild, squeeze } from "./jpeg.js";
@@ -154,21 +155,20 @@ const CHOICES = ["best", "0", "1", "2", "3", "4"], CHOICE_NAMES = ["Best for eac
 /** 3. A guess for every row. */
 export class RowsSection extends PictureDemo {
   setUp() {
-    this.files = new Map();
+    this.sized = new Map();
     this.onPoint("picture", (_, y) => { this.state.row = Math.floor(y * this.prepared.picture.h); this.changed("row"); });
     this.onPoint("bars", (_, y) => { this.state.way = CHOICES[Math.floor(y * CHOICES.length)]; this.changed("way"); });
   }
 
-  /** Make a file with each choice, the one on show first. One at a time, letting the page breathe in between. */
+  /** Make a file with each choice, the one on show first. One at a time, so that other sections get their turn. */
   async makeFiles({ name, picture }) {
     this.making = name;
     for (const choice of [this.state.way, ...CHOICES]) {
       const key = `${name} ${choice}`;
-      if (this.files.has(key)) continue;
-      const { file, rows, ways } = encode(picture, { way: choice === "best" ? undefined : +choice });
-      this.files.set(key, { size: file.length, ways, misses: missesImage(picture, rows) });
+      if (this.sized.has(key)) continue;
+      const { file, rows, ways } = await makeFile(name, picture, choice === "best" ? {} : { way: +choice }, choice === "best");
+      this.sized.set(key, { size: file.length, ways, misses: missesImage(picture, rows) });
       this.schedule();
-      await new Promise(r => setTimeout(r, 30));
       if (this.making !== name) return;  // the reader has moved on
     }
   }
@@ -176,7 +176,7 @@ export class RowsSection extends PictureDemo {
   show(prepared, theme) {
     const { name, picture, image } = prepared, { way, view, row } = this.state, { w, h, data } = picture;
     if (this.making !== name) setTimeout(() => this.making !== name && this.makeFiles(prepared));
-    const made = this.files.get(`${name} ${way}`);
+    const made = this.sized.get(`${name} ${way}`);
     let [ctx, wide, high] = prepare(this.chart("picture"));
     let shown = view === "misses" ? made?.misses : null;
     if (view === "guesses" && made) {
@@ -197,7 +197,7 @@ export class RowsSection extends PictureDemo {
     drawOutline(ctx, 2, (row + 0.5) / h * high - 3, wide - 4, 6);
 
     [ctx, wide, high] = prepare(this.chart("bars"));
-    const sizes = CHOICES.map(choice => this.files.get(`${name} ${choice}`)?.size), tall = high / CHOICES.length;
+    const sizes = CHOICES.map(choice => this.sized.get(`${name} ${choice}`)?.size), tall = high / CHOICES.length;
     const most = Math.max(...sizes.map(size => size ?? 0));
     const least = sizes.includes(undefined) ? 0 : Math.min(...sizes);
     ctx.textBaseline = "alphabetic";
@@ -213,6 +213,7 @@ export class RowsSection extends PictureDemo {
       ctx.fillStyle = i ? theme.guesses[i - 1] : theme.accent;
       if (sizes[i]) ctx.fillRect(10, top + 27, Math.max(2, sizes[i] / most * (wide - 20)), 9);
     });
+    this.describe("bars", CHOICE_NAMES.map((label, i) => `${label}: ${sizes[i] ? fileSize(sizes[i]) : "not ready"}`).join(", "));
     this.out("raw", fileSize(w * h * 3));
     this.out("png", made ? fileSize(made.size) : "…");
     this.out("row", made ? `Row ${number(row + 1)}: ${GUESSES[made.ways[row]]}` : "…");

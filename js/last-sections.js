@@ -6,7 +6,7 @@ import { number } from "./demo.js";
 import { analyse, rebuild, squeeze } from "./jpeg.js";
 import { fileSize, PictureDemo } from "./picture-demo.js";
 import { PICTURES } from "./pictures.js";
-import { decode as openPng, encode, PASSES, undoGuesses } from "./png.js";
+import { checksum, decode as openPng, encode, PASSES, undoGuesses } from "./png.js";
 import { decode as openQoi } from "./qoi.js";
 
 const percentText = share => (share > 0.995 && share < 1 ? "over 99%" : share > 0 && share < 0.005 ? "under 1%" : `${Math.round(share * 100)}%`);
@@ -61,8 +61,11 @@ export class BlurrySection extends PictureDemo {
 
   show({ name, picture }, theme) {
     const { w, h, data } = picture;
-    if (this.made?.name !== name) this.made = { name, rows: encode(picture), blurry: encode(picture, { blurry: true }) };
-    const { arrived, order } = this.state, { file, pieces, ends } = this.made[order], sent = this.made.blurry.file.length * arrived / 100;
+    const made = { rows: this.fileOf({ name, picture }, {}), blurry: this.fileOf({ name, picture }, { blurry: true }) };
+    const [ctx, cw, ch] = prepare(this.chart("picture"));
+    drawNothing(ctx, theme, cw, ch);
+    if (!made.rows || !made.blurry) return void ["arrived", "pass", "rows", "blurry"].forEach(key => this.out(key, "…"));
+    const { arrived, order } = this.state, { file, pieces, ends } = made[order], sent = made.blurry.file.length * arrived / 100;
     // Which copies have arrived whole, and so how many of the numbers can be worked out.
     let low = 0, high = ends.length;
     while (low < high) { const middle = (low + high) >> 1; if (ends[middle] <= (sent - 41) * 8) low = middle + 1; else high = middle; }
@@ -84,13 +87,11 @@ export class BlurrySection extends PictureDemo {
         if (count < rowBytes) break;
       }
     }
-    const [ctx, cw, ch] = prepare(this.chart("picture"));
-    drawNothing(ctx, theme, cw, ch);
     ctx.drawImage(bitmap({ w, h, data: new Uint8ClampedArray(shown.buffer) }), 0, 0, cw, ch);
     this.out("arrived", sent >= file.length ? "All of it" : fileSize(sent));
     this.out("pass", order === "rows" ? "Top to bottom" : `${pass} of 7`);
-    this.out("rows", fileSize(this.made.rows.file.length));
-    this.out("blurry", fileSize(this.made.blurry.file.length));
+    this.out("rows", fileSize(made.rows.file.length));
+    this.out("blurry", fileSize(made.blurry.file.length));
   }
 }
 
@@ -140,6 +141,9 @@ export class HarderSection extends PictureDemo {
       ctx.fillRect(10, top + 59, Math.max(2, result.time / longest * (w - 20)), 9);
     });
     const usual = results[1], last = results[4];
+    if (results.length) {
+      this.describe("bars", results.map(({ size, time }, i) => `${LEVELS[i]}: ${fileSize(size)}, ${(time / 1000).toFixed(3)} seconds`).join(". "));
+    }
     this.go.disabled = started && !done;
     this.out("raw", fileSize(picture.w * picture.h * 3));
     this.out("saved", done ? `${percentText(1 - last.size / usual.size)} smaller` : "–");
@@ -157,9 +161,11 @@ export class DamageSection extends PictureDemo {
 
   show({ name, picture }, theme) {
     const { w, h, data } = picture, { at, bit } = this.state, wide = w * 3 + 1;
-    if (this.made?.name !== name) this.made = { name, file: encode(picture).file };
+    const made = this.fileOf({ name, picture }, {}), [ctx, cw, ch] = prepare(this.chart("picture"));
+    drawNothing(ctx, theme, cw, ch);
+    if (!made) return void ["place", "wrong", "missing", "noticed"].forEach(key => this.out(key, "…"));
     // The squeezed numbers, without the wrapping or the two bytes at the start. The slider never touches those.
-    const squeezed = this.made.file.slice(41, -20), place = 2 + Math.floor(at / 1000 * (squeezed.length - 6));
+    const squeezed = made.file.slice(41, -20), place = 2 + Math.floor(at / 1000 * (squeezed.length - 6));
     squeezed[place] ^= 1 << bit;
     const { bytes, count, finished } = inflate(squeezed, wide * h), rows = undoGuesses(bytes, w * 3, 3, h), reached = Math.min(count, rows * wide);
     const after = toImage(bytes, w, h, reached);
@@ -168,8 +174,6 @@ export class DamageSection extends PictureDemo {
       if (!after.data[i + 3]) missing++;
       else if (data[i] !== after.data[i] || data[i + 1] !== after.data[i + 1] || data[i + 2] !== after.data[i + 2]) wrong++;
     }
-    const [ctx, cw, ch] = prepare(this.chart("picture"));
-    drawNothing(ctx, theme, cw, ch);
     ctx.drawImage(bitmap(after), 0, 0, cw, ch);
     this.out("place", `Bit ${bit + 1} of byte ${number(place + 42)}`);
     this.out("wrong", percentText(wrong / (w * h)));
@@ -182,8 +186,9 @@ const CROP = { x: 150, y: 95, w: 160, h: 120 };  // just her eyes
 
 /** 12. What a PNG can give away. */
 export class GivenAwaySection extends PictureDemo {
-  show({ picture }, theme) {
-    const { w, h, data } = picture, wide = w * 3 + 1;
+  show(prepared, theme) {
+    const { w, h, data } = prepared.picture, wide = w * 3 + 1, whole = this.fileOf(prepared, {});
+    if (!whole) return void ["needs", "file", "back"].forEach(key => this.out(key, "…"));
     if (!this.found) {
       const small = new Uint8ClampedArray(CROP.w * CROP.h * 4);
       for (let y = 0; y < CROP.h; y++) {
@@ -191,7 +196,7 @@ export class GivenAwaySection extends PictureDemo {
         small.set(data.subarray(from, from + CROP.w * 4), y * CROP.w * 4);
       }
       // What the faulty programs did: write the cropped picture over the start of the old file, and leave the rest.
-      const cropped = { w: CROP.w, h: CROP.h, data: small }, file = encode(picture).file.slice(), newer = encode(cropped).file;
+      const cropped = { w: CROP.w, h: CROP.h, data: small }, file = whole.file.slice(), newer = encode(cropped).file;
       file.set(newer);
       // Now forget all that, and look for the old picture. Try every bit after the end, until one is the start of a block
       // that makes sense all the way to the finish. The last row found is the picture's last, so count back from there.
@@ -230,32 +235,35 @@ export class WhichSection extends PictureDemo {
 
   show({ name, picture, image }, theme) {
     const { quality, view } = this.state, key = `${name} ${quality}`;
-    if (this.made?.name !== name) this.made = { name, png: encode(picture).file.length, analysis: analyse(picture) };
+    if (this.made?.name !== name) this.made = { name, analysis: analyse(picture) };
     if (this.key !== key) {
       const squeezed = squeeze(this.made.analysis, quality);
       this.jpeg = { image: bitmap(rebuild(this.made.analysis, squeezed)), size: squeezed.file.length };
       this.key = key;
     }
     this.drawCloseUp(view === "png" ? image : this.jpeg.image, [image, this.jpeg.image]);
-    const [ctx, w, h] = prepare(this.chart("sizes")), sizes = [this.made.png, this.jpeg.size], most = Math.max(...sizes), tall = h / 2;
-    ["PNG, perfect", `JPEG, quality ${quality}`].forEach((label, i) => {
+    const [ctx, w, h] = prepare(this.chart("sizes")), tall = h / 2;
+    const sizes = [this.fileOf({ name, picture }, {})?.file.length ?? 0, this.jpeg.size], most = Math.max(...sizes);
+    const labels = ["PNG, perfect", `JPEG, quality ${quality}`];
+    this.describe("sizes", labels.map((label, i) => `${label}: ${sizes[i] ? fileSize(sizes[i]) : "not ready"}`).join(". "));
+    labels.forEach((label, i) => {
       ctx.font = `${sizes[i] <= sizes[1 - i] ? 600 : 400} 14px ${theme.font}`;
       ctx.fillStyle = theme.fg;
       ctx.textAlign = "left";
       ctx.fillText(label, 10, i * tall + 19);
       ctx.textAlign = "right";
-      ctx.fillText(fileSize(sizes[i]), w - 10, i * tall + 19);
+      ctx.fillText(sizes[i] ? fileSize(sizes[i]) : "…", w - 10, i * tall + 19);
       ctx.fillStyle = i ? theme.muted : theme.accent;
       ctx.fillRect(10, i * tall + 27, Math.max(2, sizes[i] / most * (w - 20)), 9);
     });
     this.out("raw", fileSize(picture.w * picture.h * 3));
     const [less, more] = [...sizes].sort((a, b) => a - b);
-    this.out("smaller", `${sizes[0] < sizes[1] ? "The PNG" : "The JPEG"}, by ${(more / less).toFixed(1)} times`);
+    this.out("smaller", !less ? "…" : `${sizes[0] < sizes[1] ? "The PNG" : "The JPEG"}, by ${(more / less).toFixed(1)} times`);
   }
 }
 
 const PRIVACY = "Your pictures stay on this device. They're never uploaded or kept.";
-const MOST_PIXELS = 3e6;
+const MOST_PIXELS = 3e6, LONGEST_SIDE = 16000;  // browsers can't draw much longer ones
 const PARTS = {
   IHDR: "The header: its size, and how it's stored", PLTE: "A list of colours", IDAT: "The picture", IEND: "The end",
   tRNS: "How solid the colours are", tIME: "When it was last changed", eXIf: "Details from a camera, which may say where it was taken",
@@ -293,11 +301,14 @@ export class OwnSection extends PictureDemo {
   }
 
   async openFile(blob) {
+    const mine = this.opening = {};
     this.$(".note").textContent = this.message = "Opening…";
+    let parts = null, damaged = false;
     await new Promise(r => setTimeout(r, 30));  // so that the words show before the work starts
     try {
       if (blob.size > 100e6) throw new Error("Too big");
       const bytes = new Uint8Array(await blob.arrayBuffer()), isPng = bytes[0] === 0x89 && bytes[1] === 0x50;
+      if (isPng) ({ parts, damaged } = this.lookInside(bytes));
       let howRead = "exact", picture = null;
       if (bytes[0] === 0x71 && bytes[1] === 0x6f) {  // "qo"
         const view = new DataView(bytes.buffer);
@@ -324,13 +335,15 @@ export class OwnSection extends PictureDemo {
         test.putImageData(new ImageData(known.slice(), 128, 128), 0, 0);
         howRead = test.getImageData(0, 0, 128, 128).data.some((v, i) => v !== known[i]) ? "altered" : by < 1 ? "shrunk" : "browser";
       }
+      if (this.opening !== mine) return;  // the reader has chosen another one meanwhile
+      if (Math.max(picture.w, picture.h) > LONGEST_SIDE) throw new Error("Too big");
       const title = (blob.name ?? "picture").replace(/\.[^.]*$/, "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 80) || "picture";
-      this.own = { name: "own", title, picture, image: bitmap(picture), before: bytes.length, parts: isPng ? this.lookInside(bytes) : null };
+      this.own = { name: "own", title, picture, image: bitmap(picture), before: bytes.length, parts };
       const menu = this.controlFor.picture.input;
       if (![...menu.options].some(o => o.value === "own")) menu.add(new Option("Your picture", "own"));
       Object.assign(this.state, { picture: "own", x: 0.5, y: 0.5 });
       this.prepared = null;
-      this.message = `${{
+      this.message = `${damaged ? "This file is damaged: a checksum doesn't match. Its picture may be wrong. " : ""}${{
         exact: "Your file was read exactly, pixel for pixel.",
         browser: "Your browser opened that one, and passed its pixels on.",
         shrunk: `That was very big, so it was shrunk to ${number(picture.w)} by ${number(picture.h)}.`,
@@ -340,31 +353,39 @@ export class OwnSection extends PictureDemo {
       this.sync();
       this.schedule();
     } catch (e) {
+      if (this.opening !== mine) return;
       console.warn(e);
-      this.message = e.message === "Too big" ? "That picture is too big for this page." : "That file couldn't be opened. Try a PNG, JPEG, WebP or QOI picture.";
+      this.message = e.message === "Too big" ? "That picture is too big for this page."
+        : damaged ? "That file is damaged: a checksum doesn't match, so its picture couldn't be opened."
+          : "That file couldn't be opened. Try a PNG, JPEG, WebP or QOI picture.";
     }
     this.$(".note").textContent = this.message;
   }
 
-  /** Every part of a PNG file, as [name, what it is, bytes]. Parts of the same kind in a row count as one. */
+  /**
+   * Gives { parts, damaged }: every part of a PNG file, as [name, what it is, bytes], and whether any fails its checksum.
+   * Parts of the same kind in a row count as one.
+   */
   lookInside(bytes) {
     const view = new DataView(bytes.buffer), parts = [];
-    let at = 8;
+    let at = 8, damaged = false;
     while (at + 12 <= bytes.length) {
       const length = view.getUint32(at), name = String.fromCharCode(...bytes.subarray(at + 4, at + 8)), body = bytes.subarray(at + 8, at + 8 + length);
-      if (at + 12 + length > bytes.length) { parts.push([name, "It's cut short", bytes.length - at]); return parts; }
+      if (at + 12 + length > bytes.length) { parts.push([name, "It's cut short", bytes.length - at]); return { parts, damaged: true }; }
       let what = PARTS[name] ?? "Something this page doesn't know";
-      if (name === "tEXt" || name === "iTXt") {
+      const isWrong = view.getUint32(at + 8 + length) !== checksum(bytes.subarray(at + 4, at + 8 + length));
+      if (name === "tEXt" || (name === "iTXt" && !body[body.indexOf(0) + 1])) {  // an iTXt can be squeezed, too
         const words = new TextDecoder(name === "tEXt" ? "latin1" : "utf-8").decode(body.subarray(0, 600)).split("\0").filter(word => word.trim());
         what = `A note: ${words.join(": ").slice(0, 300)}`;
       }
+      if (isWrong) { what += ". Damaged: its checksum doesn't match"; damaged = true; }
       const last = parts.at(-1);
       if (last?.[0] === name && PARTS[name] === what) last[2] += length + 12; else parts.push([name, what, length + 12]);
       at += length + 12;
       if (name === "IEND") break;
     }
     if (at < bytes.length) parts.push(["Extra", "Left over after the end. It could be part of an older picture", bytes.length - at]);
-    return parts;
+    return { parts, damaged };
   }
 
   /** The reader's picture is kept here, and not with the others, so that the last one can be forgotten. */
@@ -372,7 +393,13 @@ export class OwnSection extends PictureDemo {
 
   show(prepared) {
     const { picture, image, before, parts } = prepared, { w, h } = picture, { how, dots, harder } = this.state, most = how === "list" ? this.state.most : 0;
+    const wanted = [most, most && dots, harder].join(), isNew = this.sent !== prepared || this.wanted !== wanted;
+    if (isNew && this.worker && !this.result) {  // it's still busy with something that's no longer wanted, which can take a while
+      this.worker.terminate();
+      this.worker = null;
+    }
     if (!this.worker) {
+      this.sentPicture = null;
       this.worker = new Worker(new URL("./squeeze-worker.js", import.meta.url), { type: "module" });
       this.worker.onmessage = ({ data }) => {
         if (data.id !== this.asked) return;
@@ -381,13 +408,12 @@ export class OwnSection extends PictureDemo {
       };
       this.worker.onerror = () => { this.result = { failed: true }; this.schedule(); };
     }
-    const wanted = [most, most && dots, harder].join();
-    if (this.sent !== prepared || this.wanted !== wanted) {
+    if (isNew) {
       this.asked = (this.asked ?? 0) + 1;
       if (this.sent !== prepared) this.last = null;
       this.result = null;
-      this.worker.postMessage({ id: this.asked, picture: this.sent === prepared ? null : picture, most, dots, harder });
-      Object.assign(this, { sent: prepared, wanted });
+      this.worker.postMessage({ id: this.asked, picture: this.sentPicture === picture ? null : picture, most, dots, harder });
+      Object.assign(this, { sent: prepared, sentPicture: picture, wanted });
     }
     const { result } = this, done = result && !result.failed;
     this.last = result?.image ?? this.last;
@@ -406,7 +432,9 @@ export class OwnSection extends PictureDemo {
       this.listed = prepared;
       const list = this.$(".inside");
       list.hidden = !parts;
-      list.querySelector("tbody").replaceChildren(...(parts ?? []).slice(0, 60).map(([name, what, size]) => {
+      const some = (parts ?? []).slice(0, 60);
+      if (parts?.length > 60) some.push(["…", `And ${number(parts.length - 60)} more`, parts.slice(60).reduce((sum, [, , size]) => sum + size, 0)]);
+      list.querySelector("tbody").replaceChildren(...some.map(([name, what, size]) => {
         const row = document.createElement("tr");
         row.append(...[name, what, fileSize(size)].map((words, i) => {
           const cell = document.createElement(i ? "td" : "th");

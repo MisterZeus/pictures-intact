@@ -1,0 +1,21 @@
+# Pictures, Intact
+
+> An interactive, scrollable page that shows how PNG makes a picture smaller and still gives every pixel back, in plain English. Free, makes real .png files in the browser, no sign-up.
+
+Each section has a live demo. Part 1 saves a picture 100 times as PNG and as JPEG, then covers the five filters pixel by pixel, choosing one for each row (and why the smallest misses don't always make the smallest file), LZ77 copies step by step, Huffman codes for the reader's own words, and every byte of a small PNG file. Part 2 covers palettes, choosing colours and dithering, alpha and the colours left under clear pixels, and Adam7 interlacing. Part 3 squeezes a picture in five ways, from hurried to Zopfli-like, with sizes and times; flips single bits; recovers a cropped picture from what's left at the end of its file (aCropalypse); measures PNG against JPEG; and lets readers list what's inside their own PNGs and squeeze their own pictures, which never leave their device. Optional fold-outs give the real terms.
+
+The PNG and DEFLATE code is the page's own, in plain JavaScript. The cat is called Tatty.
+
+## Links
+
+- [Pictures, Intact](https://greeky.org/pictures-intact/): The page itself.
+- [Source code](https://github.com/MisterZeus/pictures-intact): GitHub repository.
+- [The PNG standard](https://www.w3.org/TR/png-3/): Third edition, W3C.
+- [DEFLATE](https://www.rfc-editor.org/rfc/rfc1951): RFC 1951.
+- [Pictures, Squeezed](https://greeky.org/pictures-squeezed/): The same kind of page about JPEG.
+- [Quite OK Formats](https://greeky.org/quite-ok-formats/): The same kind of page about QOI and QOA.
+- [Sound, Intact](https://greeky.org/sound-intact/): The same kind of page about FLAC.
+
+## Optional
+
+- [Greeky's other tools](https://greeky.org/llms.txt)

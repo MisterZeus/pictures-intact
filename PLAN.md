@@ -58,6 +58,11 @@
 - **The reader's own** (section 14) is limited to 3 million pixels, and squeezed on another thread. Only the picture is written, and hidden colours
   are wiped. With 256 colours or fewer, a list that loses nothing is tried too.
 
+- **Files are made once**, on another thread (`js/files.js`), and shared. Before, six sections each made Tatty's file as they came near, and
+  froze a slow phone for 1 to 2 seconds each time.
+- **Damaged files** (section 14) are found by checking every part's checksum. Sides over 16,000 pixels are refused, as browsers can't draw them.
+- **The link-preview image** is made by `tools/og-image.html`.
+
 ## 4. Pictures
 
 Tatty the cat and the shopping list come from Pictures, Squeezed. The rest are drawn in code, or shrunk from those.
@@ -69,4 +74,5 @@ Tatty the cat and the shopping list come from Pictures, Squeezed. The rest are d
 | 1 | The encoder, and sections 2 to 4 | Published. Section 4 reworked after a try on a phone |
 | 2 | Section 1, and 5 to 8 | Published, and tried in Firefox on a phone |
 | 3 | Sections 9 to 14 | Published. To be tried in Firefox on a phone |
-| 4 | Full review, link-preview image, `llms.txt`, and an entry on greeky.org | |
+| 4 | Full review, link-preview image and `llms.txt` | Done, 2026-12-30 |
+| 5 | Links from the sibling pages, and an entry on greeky.org | |

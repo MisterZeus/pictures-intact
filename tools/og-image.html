@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- Source for ../og-image.png (the link-preview image). To regenerate: serve the repo root, open /tools/og-image.html in a 1200x630 window and take a screenshot. -->
+<html lang="en"><head><meta charset="utf-8"><title>Link-preview image</title>
+<style>
+  html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#fbfaf7;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+  h1{position:absolute;left:48px;top:56px;margin:0;font-size:82px;letter-spacing:-0.035em;line-height:1;color:#a8410f}
+  p{position:absolute;left:52px;top:262px;width:350px;margin:0;font-size:33px;line-height:1.35;color:#1d1d1f}
+  .url{position:absolute;left:52px;bottom:52px;font-size:25px;color:#a8410f;font-weight:600}
+  canvas{position:absolute;left:420px;top:0}
+</style></head>
+<body>
+<h1>Pictures,<br>Intact</h1>
+<p>How PNG makes a picture smaller, and gives every pixel back.</p>
+<div class="url">greeky.org/pictures-intact</div>
+<canvas width="780" height="630"></canvas>
+<script type="module">
+  import { bitmap } from "../js/charts.js";
+  import { landscape } from "../js/pictures.js";
+  import { guessRows } from "../js/png.js";
+  import { missesImage } from "../js/sections.js";
+  // The title animation, stopped near the end: finished rows, then a band of what the file stores, then nothing yet.
+  const picture = landscape(168, 126), ctx = document.querySelector("canvas").getContext("2d"), done = 90, band = 16, size = 5;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(missesImage(picture, guessRows(picture).rows), 12, done, 156, band, 0, done * size, 780, band * size);
+  ctx.drawImage(bitmap(picture), 12, 0, 156, done, 0, 0, 780, done * size);
+  document.body.dataset.ready = "yes";
+</script>
+</body></html>

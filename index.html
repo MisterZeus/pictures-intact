@@ -19,7 +19,11 @@
   <meta property="og:url" content="https://greeky.org/pictures-intact/">
   <meta property="og:title" content="Pictures, Intact: an interactive guide to PNG">
   <meta property="og:description" content="See how PNG makes pictures smaller without losing a thing: an interactive guide in plain English.">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://greeky.org/pictures-intact/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A drawn landscape with a house and a sun, arriving from the top down. Its newest rows are a grey band with coloured dots. Beside it, the title Pictures, Intact">
+  <meta name="twitter:card" content="summary_large_image">
   <!-- Every module main.js leads to, so they download together. Add new ones here. -->
   <link rel="modulepreload" href="js/abbr-tips.js">
   <link rel="modulepreload" href="js/address.js">
@@ -27,6 +31,7 @@
   <link rel="modulepreload" href="js/controls.js">
   <link rel="modulepreload" href="js/deflate.js">
   <link rel="modulepreload" href="js/demo.js">
+  <link rel="modulepreload" href="js/files.js">
   <link rel="modulepreload" href="js/guesses.js">
   <link rel="modulepreload" href="js/hero.js">
   <link rel="modulepreload" href="js/jpeg.js">
@@ -123,7 +128,7 @@
           <li><strong>Average</strong> goes halfway between those two.</li>
           <li><strong>Closest</strong> works out where the colours seem to be heading, then uses whichever neighbour is closest to that.</li>
         </ul>
-        <p>Nothing is smaller yet: it's still three numbers for each pixel. But now most of them are near zero, and that's what the next steps need.</p>
+        <p>Nothing is smaller yet: it's still three numbers for each pixel. But now most of them are smaller, and that's what the next steps need.</p>
         <p class="hint">Tap the picture to choose a pixel. <em>All the misses</em> shows what's left to store: grey is a perfect guess.</p>
         <details class="extra">
           <summary>The technical bit</summary>
@@ -253,7 +258,7 @@
       <div class="text">
         <h3>9. Blurry first</h3>
         <p>A picture usually arrives from the top down. On a slow connection, you wait for the bottom half to find out what it is.</p>
-        <p>A PNG can be stored in another order. First it sends one pixel out of every 64, spread out evenly. Then it fills in the gaps, in seven goes. You see a blurry version of the whole picture almost at once, and it gets sharper.</p>
+        <p>A PNG can be stored in another order. First it sends one pixel out of every 64, spread out evenly. Then it fills in the gaps, a few more each time. After seven goes, it's all there. You see a blurry version of the whole picture almost at once, and it gets sharper.</p>
         <p>Press <em>Play</em> to watch it, then compare it with <em>Rows in order</em>. At 8%, one of them already shows you a cat.</p>
         <p>There's a catch. The neighbours that a pixel could be guessed from are now further away, so the guesses are worse. Tatty's file grows from 396 kB to 433 kB, and the shopping list from 14.8 kB to 19.3 kB. That's why few pictures are stored like this now that connections are quick.</p>
         <details class="extra">
@@ -298,7 +303,7 @@
         <p>It's a matter of luck. Every pixel is guessed from the ones before, so one wrong miss makes the next guess wrong too. Copies then copy the mistake. And if a code is misread, the ones after it may be nonsense for a while.</p>
         <p>Sometimes that adds up to a smudge. Sometimes nearly the whole picture is ruined, from the damage down. Move the slider a little at a time, and see.</p>
         <p>But you would <em>know</em>. Every part of the file has a checksum. It's a number worked out from all the others, and it won't match any more. Many programs will tell you, or refuse to open the file, instead of passing off a damaged picture as a good one.</p>
-        <p class="hint"><em>Previous bit</em> and <em>Next bit</em> flip a different one of the eight bits in the same byte. It never touches the first few bytes, or the picture could be lost entirely.</p>
+        <p class="hint"><em>Previous bit</em> and <em>Next bit</em> flip a different one of the eight bits in the same byte. The slider never touches the first few bytes, or the picture could be lost entirely.</p>
         <details class="extra">
           <summary>The technical bit</summary>
           <p>What you see is what a program might show if it ignored the checksum. Browsers differ, and many show the rows from before the damage. Stripes mark pixels that couldn't be worked out at all.</p>
@@ -347,7 +352,7 @@
       <div class="text">
         <h3>14. Try your own picture</h3>
         <p>Choose a picture, and see how small it can go as a PNG. <em>All its colours</em> loses nothing. <em>A list of colours</em> does, but it can be a lot smaller.</p>
-        <p>If it's a PNG already, you'll also see everything that's inside the file. The new one only has the picture in it. Notes, places and leftovers aren't copied, and colours hidden under clear pixels are wiped.</p>
+        <p>If it's a PNG already, you'll also see everything that's inside the file. If the file is damaged, the page will say so. The new one only has the picture in it. Notes, places and leftovers aren't copied, and colours hidden under clear pixels are wiped.</p>
         <p class="hint">Good ones to try: a screenshot, a logo, and an old PNG from a chat.</p>
         <p class="hint">Your pictures stay on this device. They're never uploaded or kept.</p>
         <details class="extra">

@@ -60,14 +60,18 @@ const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
   for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
   return n;
 });
+/** The checksum that goes with each part of the file, CRC-32: of its name, and what's in it. */
+export function checksum(bytes) {
+  let sum = -1;
+  for (let i = 0; i < bytes.length; i++) sum = CRC[(sum ^ bytes[i]) & 255] ^ (sum >>> 8);
+  return ~sum >>> 0;
+}
 function chunk(name, body) {
   const out = new Uint8Array(body.length + 12), view = new DataView(out.buffer);
   view.setUint32(0, body.length);
   for (let i = 0; i < 4; i++) out[4 + i] = name.charCodeAt(i);
   out.set(body, 8);
-  let sum = -1;
-  for (let i = 4; i < 8 + body.length; i++) sum = CRC[(sum ^ out[i]) & 255] ^ (sum >>> 8);
-  view.setUint32(8 + body.length, ~sum);
+  view.setUint32(8 + body.length, checksum(out.subarray(4, 8 + body.length)));
   return out;
 }
 

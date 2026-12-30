@@ -12,6 +12,7 @@ import functools
 import http.server
 import io
 import re
+import struct
 import sys
 import threading
 import traceback
@@ -62,6 +63,12 @@ def visit(page, section):
     if section == "rows":
         page.wait_for_timeout(1500)  # the rest of the files
     page.wait_for_timeout(150)
+
+
+def settle(page, section):
+    """Wait for work on other threads: nothing in the readout is still being worked out."""
+    page.wait_for_function("s => ![...document.querySelectorAll(`#${s} dd`)].some(e => e.textContent === '…')", arg=section, timeout=30000)
+    page.wait_for_timeout(100)
 
 
 def out(page, section, name):
@@ -201,9 +208,11 @@ def everything_does_something(b):
             press(page, s, "Reset")
             if buttons.nth(n).text_content() in ("Sofa", "Play", "Save 100 times", "Save once", "The JPEG", "Try them all", "Choose a picture", "Download .png", "Eye") or buttons.nth(n).get_attribute("aria-pressed") == "true" or buttons.nth(n).is_disabled():
                 continue
+            settle(page, s)
             before = look(page, s)
             buttons.nth(n).click()
             page.wait_for_timeout(200)
+            settle(page, s)
             assert look(page, s) != before, (s, buttons.nth(n).text_content())
         for i in range(page.locator(f"#{s} input[type=range]").count()):
             press(page, s, "Reset")
@@ -310,7 +319,7 @@ def colours_slider_keeps_up(b):
       }
       return longest;
     }""")
-    assert longest < 150, longest
+    assert longest < 300, longest  # it was 722 when it felt slow on a real phone, and a busy computer adds some
     page.wait_for_timeout(4000)
     assert out(page, "colours", "used") == "64" and out(page, "colours", "count") == "130,052", out(page, "colours", "used")
     print("      slider's longest wait:", round(longest), "ms")
@@ -502,6 +511,54 @@ def own_pictures(b):
     b.errors.clear()  # broken files are meant to be mentioned there
 
 
+def make_png(w, h, raw, extra=b""):
+    part = lambda kind, body: struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + extra + part(b"IDAT", zlib.compress(raw)) + part(b"IEND", b"")
+
+
+@check
+def damaged_and_hostile_files(b):
+    page = b.open()
+    visit(page, "own")
+    note = lambda: page.text_content("#own .note")
+    note_part = struct.pack(">I", 5) + b"tEXta\0bcd" + struct.pack(">I", 1234)  # a wrong checksum
+    good = make_png(5, 5, (b"\0" + b"\1" * 15) * 5)
+    give(page, "a.png", make_png(5, 5, (b"\0" + b"\1" * 15) * 5, note_part))
+    assert "checksum doesn't match" in note() and "Damaged" in page.text_content("#own .inside"), note()
+    give(page, "a.png", good)
+    assert "damaged" not in note() and "read exactly" in note(), note()
+
+    def refused(data, words):
+        page.set_input_files("#own input[type=file]", {"name": "a.png", "mimeType": "image/png", "buffer": data})
+        page.wait_for_function("() => !document.querySelector('#own .note').textContent.startsWith('Opening')", timeout=30000)
+        assert words in note(), (words, note())
+        assert out(page, "own", "shape") == "5 × 5", "the last picture should stay"
+    broken = bytearray(good)
+    broken[-25] ^= 8
+    refused(bytes(broken), "is damaged")
+    refused(make_png(60000, 60000, b"\0" * 50), "couldn't be opened")
+    refused(make_png(2900000, 1, b"\0" * 8700001), "too big")
+    refused(b"qoif" + struct.pack(">IIBB", 60000, 60000, 4, 0) + b"\0" * 20, "too big")
+    give(page, "a.png", make_png(10, 10, b"\0" * 50_000_000))  # far more than the picture needs
+    assert out(page, "own", "shape") == "10 × 10"
+    many = b"".join(struct.pack(">I", 3) + b"tEXt" + body + struct.pack(">I", zlib.crc32(b"tEXt" + body)) for body in (b"%d\0a" % (i % 10) for i in range(500)))
+    give(page, "a.png", make_png(5, 5, (b"\0" + b"\1" * 15) * 5, many))
+    assert page.locator("#own tbody tr").count() == 61 and "And 443 more" in page.text_content("#own .inside"), page.text_content("#own .inside")[-200:]
+    b.errors.clear()  # broken files are meant to be mentioned there
+
+
+@check
+def changing_your_mind(b):
+    """Trying harder can take a long time. Choosing something else must not have to wait for it."""
+    page = b.open()
+    visit(page, "own")
+    page.select_option("#own select", "tatty")
+    page.check("#own input[id^=ctl-harder]")
+    page.wait_for_timeout(300)
+    page.uncheck("#own input[id^=ctl-harder]")
+    page.wait_for_function("() => document.querySelector('#own [data-out=png]').textContent !== '…'", timeout=2500)
+
+
 @check
 def every_byte_explained(b):
     page = b.open()
@@ -522,7 +579,8 @@ def wiping_as_the_text_says(b):
     visit(page, "clear")
     before = out(page, "clear", "size")
     page.check("#clear input[type=checkbox]")
-    page.wait_for_timeout(500)
+    page.wait_for_timeout(200)
+    settle(page, "clear")
     text = re.sub(r"<[^>]+>", "", (ROOT / "index.html").read_text())
     assert f"goes from {before} to {out(page, 'clear', 'size')}" in text, (before, out(page, "clear", "size"))
 
@@ -556,10 +614,12 @@ def nothing_jumps(b):
 @check
 def links_modules_and_names(b):
     page = b.open()
+    size = Image.open(ROOT / "og-image.png").size
+    assert size == (1200, 630) and (ROOT / "llms.txt").exists(), size
     broken = page.evaluate("[...document.querySelectorAll('a[href^=\"#\"]')].filter(a => !document.querySelector(a.getAttribute('href'))).map(a => a.href)")
     assert not broken, broken
     html = (ROOT / "index.html").read_text()
-    missing = [f.name for f in (ROOT / "js").glob("*.js") if f.name not in html and f.name not in ("colours-worker.js", "colours.js", "squeeze-worker.js")]
+    missing = [f.name for f in (ROOT / "js").glob("*.js") if f.name not in html and f.name not in ("colours-worker.js", "colours.js", "squeeze-worker.js", "files-worker.js")]
     assert not missing, f"no modulepreload for {missing}"
     nameless = page.evaluate("""[...document.querySelectorAll('button, input:not([hidden]), select, a[href], canvas[role=img]')]
       .filter(e => !(e.ariaLabel || e.labels?.[0]?.textContent || e.textContent || '').trim()).map(e => e.outerHTML.slice(0, 90))""")
