@@ -3,7 +3,7 @@
 //
 // A subclass fills in `show(prepared, theme)`, where `prepared` is { name, picture, image }.
 
-import { bitmap, themeColours } from "./charts.js";
+import { bitmap, drawOutline, prepare, themeColours } from "./charts.js";
 import { Demo, number } from "./demo.js";
 import { getPicture, PICTURES } from "./pictures.js";
 
@@ -60,6 +60,9 @@ export class PictureDemo extends Demo {
     this.setUp();
   }
 
+  /** Where the picture comes from. Section 14 has one of its own. */
+  fetchPrepared(name) { return getPrepared(name); }
+
   /** The page parts are in place: listen for taps and add buttons here. */
   setUp() {}
 
@@ -81,12 +84,27 @@ export class PictureDemo extends Demo {
     canvas.addEventListener("pointermove", e => { if (e.buttons && e.pointerType === "mouse") point(e); });
   }
 
+  /** Draw a picture of any shape with a small part marked, and that part of two pictures much larger, side by side. */
+  drawCloseUp(shown, pair, size = 48) {
+    const canvas = this.chart("picture"), { width: w, height: h } = shown;
+    if (canvas.parentElement.parentElement.classList.contains("own")) canvas.style.aspectRatio = `${Math.max(w / h, 0.8)}`;  // never too tall
+    const [ctx, wide, high] = prepare(canvas), scale = Math.min(wide / w, high / h), left = (wide - w * scale) / 2, top = (high - h * scale) / 2;
+    const part = Math.min(size, w, h), keepInside = (at, all) => Math.round(Math.max(0, Math.min(all - part, at - part / 2)));
+    const x = keepInside((this.state.x * wide - left) / scale, w), y = keepInside((this.state.y * high - top) / scale, h);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(shown, left, top, w * scale, h * scale);
+    drawOutline(ctx, left + x * scale, top + y * scale, part * scale, part * scale);
+    const [close, cw, ch] = prepare(this.chart("close")), each = (cw - 6) / 2;
+    close.imageSmoothingEnabled = false;
+    pair.forEach((image, i) => close.drawImage(image, x, y, part, part * ch / each, i * (each + 6), 0, each, ch));
+  }
+
   async draw() {
     const name = this.state.picture;
     if (this.prepared?.name !== name) {
       const note = this.$(".note"), wait = setTimeout(() => (note.textContent = GETTING), 300);
       try {
-        const prepared = await getPrepared(name);
+        const prepared = await this.fetchPrepared(name);
         if (this.state.picture !== name) return;  // the reader has moved on
         this.prepared = prepared;
         note.textContent = "";

@@ -30,6 +30,7 @@
   <link rel="modulepreload" href="js/guesses.js">
   <link rel="modulepreload" href="js/hero.js">
   <link rel="modulepreload" href="js/jpeg.js">
+  <link rel="modulepreload" href="js/last-sections.js">
   <link rel="modulepreload" href="js/main.js">
   <link rel="modulepreload" href="js/more-sections.js">
   <link rel="modulepreload" href="js/picture-demo.js">
@@ -60,6 +61,7 @@
     <details class="contents">
       <summary>Contents</summary>
       <nav aria-label="Contents">
+        <p><a href="#squeeze">Part 1: How it squeezes</a></p>
         <ol>
           <li><a href="#lossless">Nothing lost</a></li>
           <li><a href="#guess">Guess the pixel</a></li>
@@ -67,13 +69,28 @@
           <li><a href="#repeats">Seen this before</a></li>
           <li><a href="#codes">Short codes for common things</a></li>
           <li><a href="#file">The file, step by step</a></li>
+        </ol>
+        <p><a href="#kinds">Part 2: Not just red, green and blue</a></p>
+        <ol start="7">
           <li><a href="#colours">Fewer colours</a></li>
           <li><a href="#clear">See-through</a></li>
+          <li><a href="#blurry">Blurry first</a></li>
+        </ol>
+        <p><a href="#wild">Part 3: Out in the wild</a></p>
+        <ol start="10">
+          <li><a href="#harder">Trying harder</a></li>
+          <li><a href="#damage">When a file is damaged</a></li>
+          <li><a href="#givenaway">What a PNG can give away</a></li>
+          <li><a href="#which">PNG or JPEG?</a></li>
+          <li><a href="#own">Try your own picture</a></li>
         </ol>
       </nav>
     </details>
 
-    <p class="intro">This page is being built. Here are the first eight of its 14 sections, to try out. The rest will follow.</p>
+    <div class="part" id="squeeze">
+      <h2>Part 1: How it squeezes</h2>
+      <p>Three steps, and not one of them loses anything.</p>
+    </div>
 
     <section class="demo" id="lossless" data-section="lossless">
       <div class="text">
@@ -191,6 +208,11 @@
       </div>
     </section>
 
+    <div class="part" id="kinds">
+      <h2>Part 2: Not just red, green and blue</h2>
+      <p>Other ways to store a picture, and what they cost.</p>
+    </div>
+
     <section class="demo" id="colours" data-section="colours">
       <div class="text">
         <h3>7. Fewer colours</h3>
@@ -227,7 +249,117 @@
       </div>
     </section>
 
-    <p class="next">More to come. Our other pages include <a href="https://greeky.org/pictures-squeezed/">Pictures, Squeezed</a> (JPEG), <a href="https://greeky.org/quite-ok-formats/">Quite OK Formats</a> (QOI and QOA) and <a href="https://greeky.org/sound-intact/">Sound, Intact</a> (FLAC).</p>
+    <section class="demo" id="blurry" data-section="blurry">
+      <div class="text">
+        <h3>9. Blurry first</h3>
+        <p>A picture usually arrives from the top down. On a slow connection, you wait for the bottom half to find out what it is.</p>
+        <p>A PNG can be stored in another order. First it sends one pixel out of every 64, spread out evenly. Then it fills in the gaps, in seven goes. You see a blurry version of the whole picture almost at once, and it gets sharper.</p>
+        <p>Press <em>Play</em> to watch it, then compare it with <em>Rows in order</em>. At 8%, one of them already shows you a cat.</p>
+        <p>There's a catch. The neighbours that a pixel could be guessed from are now further away, so the guesses are worse. Tatty's file grows from 396 kB to 433 kB, and the shopping list from 14.8 kB to 19.3 kB. That's why few pictures are stored like this now that connections are quick.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>This is <a href="https://en.wikipedia.org/wiki/Adam7_algorithm">Adam7</a> interlacing, named after Adam Costello, who suggested it, and its seven passes. Each pass is guessed and stored like a small picture of its own.</p>
+          <p>Both orders here get the same number of bytes at the same moment, so the smaller file finishes first. What you see is worked out from just the part of the file that has arrived. While it's blurry, each pixel is drawn bigger to cover the gaps, as browsers do.</p>
+        </details>
+      </div>
+    </section>
+
+    <div class="part" id="wild">
+      <h2>Part 3: Out in the wild</h2>
+      <p>Slow squeezing, broken files, and secrets.</p>
+    </div>
+
+    <section class="demo" id="harder" data-section="harder">
+      <div class="text">
+        <h3>10. Trying harder</h3>
+        <p>PNG says how a file must be <em>read</em>. It doesn't say how to make it as small as it could be. So a program can hurry, or it can try harder, and either way the picture that comes out is exactly the same.</p>
+        <p>Press <em>Try them all</em> to squeeze the picture in five ways:</p>
+        <ul>
+        <li><strong>In a hurry</strong>: one guess for every row, and barely a look for repeats.</li>
+        <li><strong>The usual way</strong>: the best-looking guess for each row, and a fair search.</li>
+        <li><strong>Search further back</strong>: look much longer for good copies.</li>
+        <li><strong>Every guess as well</strong>: also make the whole file with each guess, and keep the smallest.</li>
+        <li><strong>Weigh up every copy</strong>: work out what each possible copy would cost, find the cheapest way through the whole picture, and do it again and again.</li>
+        </ul>
+        <p>The last one can take hundreds of times as long, to save a few bytes more. For your own snaps, it isn't worth it. For a logo that a million people will download, it might be.</p>
+        <p class="hint">It works in the background, so you can read on while it does. The photo has the least to gain.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The times are from your own phone or computer, so they'll be different on another, and a little different each time.</p>
+          <p>The last way is a simple version of what Google's <a href="https://github.com/google/zopfli">Zopfli</a> does. The best set of copies depends on the codes, and the best codes depend on the copies, so it takes turns improving each. Tools such as <a href="https://github.com/shssoichiro/oxipng">OxiPNG</a> do this kind of thing to a finished file.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="damage" data-section="damage">
+      <div class="text">
+        <h3>11. When a file is damaged</h3>
+        <p>What if a single bit is wrong? A 0 has become a 1, somewhere in the middle of the file.</p>
+        <p>It's a matter of luck. Every pixel is guessed from the ones before, so one wrong miss makes the next guess wrong too. Copies then copy the mistake. And if a code is misread, the ones after it may be nonsense for a while.</p>
+        <p>Sometimes that adds up to a smudge. Sometimes nearly the whole picture is ruined, from the damage down. Move the slider a little at a time, and see.</p>
+        <p>But you would <em>know</em>. Every part of the file has a checksum. It's a number worked out from all the others, and it won't match any more. Many programs will tell you, or refuse to open the file, instead of passing off a damaged picture as a good one.</p>
+        <p class="hint"><em>Next bit</em> flips a different bit in the same place. It never touches the first few bytes, or the picture could be lost entirely.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>What you see is what a program might show if it ignored the checksum. Browsers differ, and many show the rows from before the damage. Stripes mark pixels that couldn't be worked out at all.</p>
+          <p>The checksum is <a href="https://en.wikipedia.org/wiki/Cyclic_redundancy_check">CRC-32</a>. It always catches a single wrong bit, and misses only about one in four billion messes of a bigger kind. It can't say what's wrong, or mend it.</p>
+          <p>JPEG has no checksum. <a href="https://greeky.org/pictures-squeezed/#broken">Pictures, Squeezed</a> shows what a flipped bit does to one of those.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="givenaway" data-section="givenaway">
+      <div class="text">
+        <h3>12. What a PNG can give away</h3>
+        <p>A PNG keeps your picture perfectly. Sometimes it keeps more than you meant.</p>
+        <p>Here's one that has been cropped, to show only Tatty's eyes. But the program that cropped it made a mistake. It wrote the new, smaller picture over the start of the old file, and never cut off the end.</p>
+        <p>Every program shows the cropped picture, because a PNG says where it ends, and anything after that is ignored. But the file is still 396 kB. Press <em>What was still there</em>.</p>
+        <p>This really happened. The screenshot editor on Google's Pixel phones did it for years, and one in Windows did it too. If you had cropped out your address before sharing a picture, somebody might have been able to get it back. Both were fixed in 2023, but that didn't mend pictures already shared.</p>
+        <p>PNGs can also hold notes that you never see. Some programs add their name, or the time. Some add where a photo was taken. AI picture makers often add the words that were typed in.</p>
+        <p class="hint">Section 14 lists what's inside any PNG of yours, and makes a clean copy.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The mistake was named <a href="https://en.wikipedia.org/wiki/ACropalypse">aCropalypse</a>. What you see is really recovered here, from the leftovers alone. The page tries every bit in turn, until one turns out to be the start of a DEFLATE block that makes sense all the way to the end. It only gets told how wide the picture was.</p>
+          <p>The top is gone, as the new picture was written over it. The upper rows found have wrong colours, as they were guessed from rows that are missing, or copied from there.</p>
+          <p>Some sites make a new file from any picture you send, which gets rid of all this. Others pass on the file just as it is.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="which" data-section="which">
+      <div class="text">
+        <h3>13. PNG or JPEG?</h3>
+        <p>So when should you use which?</p>
+        <p>For a screenshot, a drawing or anything with writing in it, use <strong>PNG</strong>. The shopping list is slightly smaller as a perfect PNG than as a JPEG at quality 75, which leaves smudges round the letters. With a list of colours, the PNG gets much smaller still.</p>
+        <p>For a photo, use <strong>JPEG</strong>. At the same quality, Tatty is 52 kB instead of 396 kB, and you'd have to look closely to see why. PNG has to store every speck of the camera's noise, and noise doesn't repeat.</p>
+        <p>The one good reason to keep a photo as a PNG is that you haven't finished with it. As you saw at the start, a PNG can be saved for ever without wearing out.</p>
+        <p class="hint">Move the close-up by tapping the picture. How low can the quality go before you mind?</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>These are the page's own files. The PNG is made in the usual way, in full colour, and the JPEG has its colour at half size, as most do.</p>
+          <p>Newer formats such as WebP, AVIF and JPEG XL can each do both jobs, with or without losing anything, and usually make smaller files. PNG's strength is that everything can open it.</p>
+          <p><a href="https://greeky.org/quite-ok-formats/">Quite OK Formats</a> compares PNG with QOI, which is far simpler, and quicker to make.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="own" data-section="own">
+      <div class="text">
+        <h3>14. Try your own picture</h3>
+        <p>Choose a picture, and see how small it can go as a PNG. <em>All its colours</em> loses nothing. <em>A list of colours</em> does, but it can be a lot smaller.</p>
+        <p>If it's a PNG already, you'll also see everything that's inside the file. The new one only has the picture in it. Notes, places and leftovers aren't copied, and colours hidden under clear pixels are wiped.</p>
+        <p class="hint">Good ones to try: a screenshot, a logo, and an old PNG from a chat.</p>
+        <p class="hint">Your pictures stay on this device. They're never uploaded or kept.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>PNG and QOI files are read exactly, by our own code, apart from a few rarer kinds of PNG. Those and other pictures are opened by your browser, which may adjust their colours first. Some browsers also change a few of the pixels that a page reads, so that they can't be used to track you. The page checks for that, and tells you.</p>
+          <p>A new PNG can be <em>bigger</em> than your file. That's normal if yours was a JPEG, or had already been squeezed by a program that tries hard. If the picture has 256 colours or fewer, a list that loses nothing is tried too, and the smaller file is kept.</p>
+          <p>Because nothing else is copied, colours may look slightly different if your file had notes about how to show them. Pictures over 3 million pixels are shrunk.</p>
+        </details>
+      </div>
+    </section>
+
+    <p class="next">That's PNG: a good guess, a long memory, and short codes for common things. Our other pages include <a href="https://greeky.org/pictures-squeezed/">Pictures, Squeezed</a> (JPEG), <a href="https://greeky.org/quite-ok-formats/">Quite OK Formats</a> (QOI and QOA) and <a href="https://greeky.org/sound-intact/">Sound, Intact</a> (FLAC).</p>
   </main>
 
   <footer class="site-footer">

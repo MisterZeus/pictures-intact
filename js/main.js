@@ -5,6 +5,7 @@ import { initAbbrTips } from "./abbr-tips.js";
 import { keepPlace } from "./address.js";
 import { GUESSES, LEGEND } from "./guesses.js";
 import { initHero } from "./hero.js";
+import { BlurrySection, DamageSection, GivenAwaySection, HarderSection, OwnSection, WhichSection } from "./last-sections.js";
 import { ClearSection, CodesSection, ColoursSection, FileSection } from "./more-sections.js";
 import { GuessSection, LosslessSection, RepeatsSection, RowsSection } from "./sections.js";
 
@@ -136,6 +137,87 @@ const SECTIONS = {
     ],
     readout: [["clear", "Clear pixels"], ["hidden", "Colours still there"], ["size", "File"]],
     state: { picture: "tatty", view: "cut", edge: "soft", wipe: false, behind: "blue" },
+  },
+  blurry: {
+    type: BlurrySection,
+    pictures: ["tatty", "list", "landscape"],
+    layout: [
+      { chart: "picture", label: "The picture, as far as it has arrived" },
+      { html: STEPS },
+      { buttons: { blurry: "Blurry first", rows: "Rows in order" }, key: "order" },
+      { controls: [{ kind: "range", key: "arrived", label: "Arrived", min: 0, max: 100, format: v => `${Math.round(v)}%` }] },
+    ],
+    readout: [["arrived", "So far"], ["pass", "Now doing"], ["rows", "Rows in order"], ["blurry", "Blurry first"]],
+    state: { picture: "tatty", order: "blurry", arrived: 8 },
+  },
+  harder: {
+    type: HarderSection,
+    pictures: ["list", "landscape", "blend", "tatty"],
+    layout: [
+      { chart: "picture", label: "The chosen picture" },
+      { controls: [] },
+      { html: STEPS },
+      { chart: "bars", type: "tall", label: "The size of the file, and the time it took, for each way of squeezing" },
+    ],
+    readout: [["raw", "Plain"], ["saved", "Best against usual"], ["slower", "Time against usual"]],
+    state: { picture: "landscape" },
+  },
+  damage: {
+    type: DamageSection,
+    pictures: ["tatty", "list", "landscape"],
+    layout: [
+      { chart: "picture", label: "The picture from the damaged file" },
+      { html: STEPS },
+      { controls: [{ kind: "range", key: "at", label: "Where", min: 0, max: 1000, format: v => `${Math.round(v / 10)}%` }] },
+    ],
+    readout: [["place", "Flipped"], ["wrong", "Pixels wrong"], ["missing", "Pixels missing"], ["noticed", "Would be noticed"]],
+    state: { picture: "tatty", at: 220, bit: 0 },
+  },
+  givenaway: {
+    type: GivenAwaySection,
+    pictures: ["tatty"],
+    layout: [
+      { chart: "picture", label: "The cropped picture, or what can be found in its file" },
+      { buttons: { shared: "What was shared", found: "What was still there" }, key: "view" },
+      { controls: [] },
+    ],
+    readout: [["needs", "This picture needs"], ["file", "The file is"], ["back", "Found"]],
+    state: { picture: "tatty", view: "shared" },
+  },
+  which: {
+    type: WhichSection,
+    pictures: ["list", "tatty", "landscape", "blend"],
+    layout: [
+      { chart: "picture", label: "The picture as a PNG or a JPEG, with a small part marked" },
+      { buttons: { png: "The PNG", jpeg: "The JPEG" }, key: "view" },
+      { controls: [{ kind: "range", key: "quality", label: "JPEG quality", min: 1, max: 100, format: v => `${v}` }] },
+      { chart: "close", type: "two", names: ["PNG", "JPEG"], label: "The marked part, much larger, as a PNG and as a JPEG" },
+      { chart: "sizes", type: "double", label: "The size of each file" },
+    ],
+    readout: [["raw", "Plain"], ["smaller", "Smaller"]],
+    state: { picture: "list", view: "png", quality: 75, x: 0.2, y: 0.505 },
+  },
+  own: {
+    type: OwnSection,
+    pictures: ["tatty", "list"],
+    layout: [
+      { html: `<div class="canvas-actions again"></div>` },
+      { chart: "picture", type: "own", label: "Your picture as a PNG, with a small part marked" },
+      { buttons: { all: "All its colours", list: "A list of colours" }, key: "how" },
+      { controls: [
+        {
+          kind: "range", key: "most", label: "Colours", min: 1, max: 8, toSlider: Math.log2, fromSlider: v => 2 ** v,
+          format: v => `${v}`,
+        },
+        { kind: "toggle", key: "dots", label: "Mix with dots" },
+        { kind: "toggle", key: "harder", label: "Try harder" },
+      ] },
+      { chart: "close", type: "two", names: ["Original", "New PNG"], label: "The marked part, much larger, before and after" },
+      { html: `<div class="inside" hidden><table><caption>Inside your file</caption>
+        <thead><tr><th scope="col">Part</th><th scope="col">What it is</th><th scope="col">Size</th></tr></thead><tbody></tbody></table></div>` },
+    ],
+    readout: [["shape", "Pixels"], ["before", "Your file"], ["raw", "Plain"], ["png", "New PNG"], ["change", "Average change"]],
+    state: { picture: "list", how: "all", most: 256, dots: false, harder: false, x: 0.2, y: 0.505 },
   },
 };
 

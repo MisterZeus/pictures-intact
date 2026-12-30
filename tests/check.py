@@ -19,10 +19,11 @@ import zlib
 from pathlib import Path
 
 from PIL import Image
+from PIL.PngImagePlugin import PngInfo
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-SECTIONS = ("lossless", "guess", "rows", "repeats", "codes", "file", "colours", "clear")
+SECTIONS = ("lossless", "guess", "rows", "repeats", "codes", "file", "colours", "clear", "blurry", "harder", "damage", "givenaway", "which", "own")
 CHECKS = []
 
 
@@ -198,7 +199,7 @@ def everything_does_something(b):
         buttons = page.locator(f"#{s} .versions button, #{s} .spots button, #{s} .steps button")
         for n in range(buttons.count()):
             press(page, s, "Reset")
-            if buttons.nth(n).text_content() in ("Sofa", "Play", "Save 100 times", "Save once", "The JPEG") or buttons.nth(n).get_attribute("aria-pressed") == "true" or buttons.nth(n).is_disabled():
+            if buttons.nth(n).text_content() in ("Sofa", "Play", "Save 100 times", "Save once", "The JPEG", "Try them all", "Choose a picture", "Download .png", "Eye") or buttons.nth(n).get_attribute("aria-pressed") == "true" or buttons.nth(n).is_disabled():
                 continue
             before = look(page, s)
             buttons.nth(n).click()
@@ -340,6 +341,163 @@ def striking_colours_survive(b):
 
 
 @check
+def blurry_files_are_real(b):
+    """Pillow must open them, and with everything arrived, the page must show the whole picture either way."""
+    page = b.open()
+    for name, w in (("tatty", 480), ("littlecat", 40)):
+        file, pixels = page.evaluate("""async name => {
+          const [P, Q] = await Promise.all([import('./js/png.js'), import('./js/pictures.js')]), picture = await Q.getPicture(name);
+          return [[...P.encode(picture, { blurry: true }).file], [...picture.data]];
+        }""", name)
+        image = Image.open(io.BytesIO(bytes(file)))
+        assert image.info["interlace"] == 1 and image.convert("RGBA").tobytes() == bytes(pixels)
+    visit(page, "blurry")
+    text = re.sub(r"<[^>]+>", "", (ROOT / "index.html").read_text())
+    assert f"grows from {out(page, 'blurry', 'rows')} to {out(page, 'blurry', 'blurry')}" in text
+    shown = []
+    for order in ("Blurry first", "Rows in order"):
+        press(page, "blurry", order)
+        page.eval_on_selector("#blurry input[type=range]", "e => { e.value = 100; e.dispatchEvent(new Event('input')); }")
+        page.wait_for_timeout(200)
+        assert out(page, "blurry", "arrived") == "All of it"
+        shown.append(page.eval_on_selector("#blurry canvas", "c => c.toDataURL()"))
+    assert shown[0] == shown[1]
+    page.select_option("#blurry select", "list")
+    page.wait_for_timeout(500)
+    assert f"shopping list from {out(page, 'blurry', 'rows')} to {out(page, 'blurry', 'blurry')}" in text
+
+
+@check
+def trying_harder(b):
+    page = b.open()
+    page.evaluate("""() => { const Real = Worker; self.sizes = []; self.Worker = class extends Real {
+      constructor(...a) { super(...a); this.addEventListener('message', e => { if (e.data.level !== undefined) sizes.push(e.data.size); }); } }; }""")
+    visit(page, "harder")
+    press(page, "harder", "Try them all")
+    page.wait_for_function("() => document.querySelector('#harder [data-out=saved]').textContent !== '–'", timeout=90000)
+    sizes = page.evaluate("sizes")
+    assert len(sizes) == 5 and sizes == sorted(sizes, reverse=True) and sizes[4] < sizes[1] * 0.75, sizes
+
+
+@check
+def slow_squeezing_is_exact(b):
+    got = b.open().evaluate("""async () => {
+      const [D, P, Q] = await Promise.all([import('./js/deflate.js'), import('./js/png.js'), import('./js/pictures.js')]), out = [];
+      for (const name of ['littlecat', 'little', 'littleblend', 'halfcat']) {
+        const { rows } = P.guessRows(await Q.getPicture(name));
+        let last = D.deflate(rows);
+        const first = last.file.length;
+        for (let i = 0; i < 3; i++) last = D.deflate(rows, { pieces: D.findCheapest(rows, last) });
+        const back = D.inflate(last.file, rows.length);
+        out.push([[...rows], [...last.file], first, back.finished && back.bytes.every((v, i) => v === rows[i])]);
+      }
+      return out;
+    }""")
+    for rows, file, first, ours in got:
+        assert zlib.decompress(bytes(file)) == bytes(rows) and len(file) <= first + 2 and ours, (len(file), first)
+
+
+@check
+def damage_as_the_text_says(b):
+    """A flipped bit must always spoil something, the checksum must always notice, and nothing may break."""
+    page = b.open()
+    visit(page, "damage")
+    for name in ("tatty", "list", "landscape"):
+        page.select_option("#damage select", name)
+        for at in (0, 333, 777, 1000):
+            page.eval_on_selector("#damage input[type=range]", "(e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }", str(at))
+            press(page, "damage", "Next bit")
+            assert (out(page, "damage", "wrong"), out(page, "damage", "missing")) != ("0%", "None"), (name, at)
+
+
+@check
+def cropped_picture_comes_back(b):
+    page = b.open()
+    visit(page, "givenaway")
+    text = re.sub(r"<[^>]+>", "", (ROOT / "index.html").read_text())
+    assert f"the file is still {out(page, 'givenaway', 'file')}" in text
+    assert 70 < int(out(page, "givenaway", "back").split("%")[0]) < 95, out(page, "givenaway", "back")
+
+
+@check
+def png_or_jpeg_as_the_text_says(b):
+    page = b.open()
+    visit(page, "which")
+    assert out(page, "which", "smaller").startswith("The PNG"), out(page, "which", "smaller")
+    page.select_option("#which select", "tatty")
+    page.wait_for_timeout(600)
+    assert out(page, "which", "smaller") == f"The JPEG, by {395.89 / 51.886:.1f} times", out(page, "which", "smaller")
+
+
+def give(page, name, data):
+    page.set_input_files("#own input[type=file]", {"name": name, "mimeType": "application/octet-stream", "buffer": data})
+    page.wait_for_function("""() => !document.querySelector('#own .note').textContent.startsWith('Opening')
+      && ![...document.querySelectorAll('#own dd')].some(e => e.textContent === '…')""", timeout=60000)
+    page.wait_for_timeout(200)
+
+
+def picture_file(w, h, kind, mode="RGB", **options):
+    image = Image.frombytes(mode, (w, h), bytes((x * 5 + y * (3 + k)) % 256 for y in range(h) for x in range(w) for k in range(len(mode))))
+    file = io.BytesIO()
+    image.save(file, kind, **options)
+    return file.getvalue(), image
+
+
+@check
+def own_pictures(b):
+    page = b.open()
+    visit(page, "own")
+    note = lambda: page.text_content("#own .note")
+
+    def saved():
+        with page.expect_download() as d:
+            page.click("#own button:text-is('Download .png')")
+        return d.value.suggested_filename, Image.open(d.value.path())
+    assert note() == "Your pictures stay on this device. They're never uploaded or kept."
+    notes = PngInfo()
+    notes.add_text("Comment", "<b>at home</b>")
+    data, image = picture_file(301, 77, "PNG", pnginfo=notes)
+    give(page, "My <b>cat</b>.png", data + b"leftovers")
+    assert "read exactly" in note() and note().endswith("They're never uploaded or kept."), note()
+    inside = page.text_content("#own .inside")
+    assert "A note: Comment: <b>at home</b>" in inside and "Left over after the end" in inside, inside
+    name, got = saved()
+    assert name == "My bcatb-squeezed.png" and got.convert("RGB").tobytes() == image.tobytes() and not got.text and out(page, "own", "change") == "None at all"
+    page.check("#own input[id^=ctl-harder]")
+    page.wait_for_function("() => document.querySelector('#own [data-out=png]').textContent !== '…'", timeout=60000)
+    assert saved()[1].convert("RGB").tobytes() == image.tobytes()
+    press(page, "own", "A list of colours")
+    page.wait_for_function("() => document.querySelector('#own [data-out=png]').textContent !== '…'", timeout=60000)
+    assert saved()[1].mode == "P" and "out of 255" in out(page, "own", "change")
+    page.click("#own .actions button:text-is('Reset')")
+    data, image = picture_file(60, 200, "PNG", "RGBA")
+    give(page, "clear.png", data)
+    got, want = saved()[1].convert("RGBA"), image
+    assert all(p == q if q[3] else p == (0, 0, 0, 0) for p, q in zip(got.getdata(), want.getdata())), "hidden colours should be wiped, and nothing else"
+    for options in ({"mode": "L"}, {"mode": "LA"}):
+        data, image = picture_file(33, 9, "PNG", **options)
+        give(page, "grey.png", data)
+        if options["mode"] == "L":
+            assert saved()[1].convert("L").tobytes() == image.tobytes()
+    palette = picture_file(50, 40, "PNG")[1].quantize(7)
+    file = io.BytesIO()
+    palette.save(file, "PNG")
+    give(page, "few.png", file.getvalue())
+    assert saved()[1].convert("RGB").tobytes() == palette.convert("RGB").tobytes() and saved()[1].mode == "P"
+    give(page, "tiny.png", picture_file(1, 1, "PNG")[0])
+    assert out(page, "own", "shape") == "1 × 1"
+    give(page, "photo.jpg", picture_file(640, 480, "JPEG")[0])
+    assert "Your browser opened" in note() and page.is_hidden("#own .inside")
+    page.set_input_files("#own input[type=file]", {"name": "no.png", "mimeType": "image/png", "buffer": b"\x89PNG" + bytes(50)})
+    page.wait_for_timeout(500)
+    assert "couldn't be opened" in note()
+    page.click("#own .actions button:text-is('Reset')")
+    page.wait_for_timeout(500)
+    assert page.eval_on_selector("#own select", "e => e.value") == "list"
+    b.errors.clear()  # broken files are meant to be mentioned there
+
+
+@check
 def every_byte_explained(b):
     page = b.open()
     visit(page, "file")
@@ -383,7 +541,7 @@ def nothing_jumps(b):
             visit(page, s)
             tall = set()
             for button in page.locator(f"#{s} .versions button, #{s} .steps button").all() * 3:
-                if button.is_enabled() and button.text_content() != "Save 100 times":
+                if button.is_enabled() and button.text_content() not in ("Save 100 times", "Try them all"):
                     button.click()
                 page.wait_for_timeout(60)
                 tall.add(page.eval_on_selector(f"#{s} .stage", "e => Math.round(e.getBoundingClientRect().height)"))
@@ -396,9 +554,9 @@ def links_modules_and_names(b):
     broken = page.evaluate("[...document.querySelectorAll('a[href^=\"#\"]')].filter(a => !document.querySelector(a.getAttribute('href'))).map(a => a.href)")
     assert not broken, broken
     html = (ROOT / "index.html").read_text()
-    missing = [f.name for f in (ROOT / "js").glob("*.js") if f.name not in html and f.name not in ("colours-worker.js", "colours.js")]
+    missing = [f.name for f in (ROOT / "js").glob("*.js") if f.name not in html and f.name not in ("colours-worker.js", "colours.js", "squeeze-worker.js")]
     assert not missing, f"no modulepreload for {missing}"
-    nameless = page.evaluate("""[...document.querySelectorAll('button, input, select, a[href], canvas[role=img]')]
+    nameless = page.evaluate("""[...document.querySelectorAll('button, input:not([hidden]), select, a[href], canvas[role=img]')]
       .filter(e => !(e.ariaLabel || e.labels?.[0]?.textContent || e.textContent || '').trim()).map(e => e.outerHTML.slice(0, 90))""")
     assert not nameless, nameless
     long = [(f.name, n) for f in (ROOT / "js").glob("*.js") if f.name not in ("csp-report.js", "jpeg.js") for n, line in enumerate(f.read_text().splitlines(), 1) if len(line) > 160]

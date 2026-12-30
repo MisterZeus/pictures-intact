@@ -5,7 +5,7 @@ every pixel back. Sibling to [Pictures, Squeezed](https://github.com/MisterZeus/
 [Quite OK Formats](https://github.com/MisterZeus/quite-ok-formats) and
 [Sound, Intact](https://github.com/MisterZeus/sound-intact) (FLAC).
 
-This is a prototype, with eight of 14 sections. See [PLAN.md](PLAN.md).
+All 14 sections are built. See [PLAN.md](PLAN.md).
 
 No build step. ES modules need HTTP, so to run it locally:
 
@@ -19,12 +19,13 @@ python3 -m http.server
 | File | Role |
 |---|---|
 | `js/main.js` | What each section starts with, and its layout |
-| `js/deflate.js` | DEFLATE: finding repeats, and short codes. No DOM, no dependencies |
+| `js/deflate.js` | DEFLATE: finding repeats, the quick way and the slow way, short codes, and undoing it all. No DOM, no dependencies |
 | `js/png.js` | PNG: the five guesses, making files, and opening them |
 | `js/colours.js`, `js/colours-worker.js` | Cutting a picture down to a list of colours, on another thread |
 | `js/jpeg.js` | JPEG, for section 1. From Pictures, Squeezed |
 | `js/sections.js` | Sections 1 to 4 |
 | `js/more-sections.js` | Sections 5 to 8 |
+| `js/last-sections.js`, `js/squeeze-worker.js` | Sections 9 to 14, and slow squeezing on another thread |
 | `js/guesses.js` | What the page calls the five guesses |
 | `js/picture-demo.js` | Shared by all sections: loading, layout, taps |
 | `js/pictures.js` | The pictures: drawn in code, or opened from `photos/` |

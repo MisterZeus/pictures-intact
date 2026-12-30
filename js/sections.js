@@ -22,7 +22,7 @@ export function missesImage({ w, h }, rows) {
   return bitmap({ w, h, data });
 }
 
-const MOST_SAVES = 100, JPEG_QUALITY = 75, CLOSE_UP = 36;  // the marked part is this many pixels across
+const MOST_SAVES = 100, JPEG_QUALITY = 75, CLOSE_UP = 36;
 
 /** 1. Nothing lost. */
 export class LosslessSection extends PictureDemo {
@@ -83,14 +83,8 @@ export class LosslessSection extends PictureDemo {
 
   show({ picture }) {
     if (!this.png) return this.startAgain();
-    const { w, h, data } = picture, [ctx, wide, high] = prepare(this.chart("picture")), images = [this.png, this.jpeg].map(bitmap);
-    const from = (share, all) => Math.round(Math.max(0, Math.min(all - CLOSE_UP, share * all - CLOSE_UP / 2)));
-    const x = from(this.state.x, w), y = from(this.state.y, h);
-    ctx.drawImage(images[this.state.view === "png" ? 0 : 1], 0, 0, wide, high);
-    drawOutline(ctx, x / w * wide, y / h * high, CLOSE_UP / w * wide, CLOSE_UP / h * high);
-    const [close, cw, ch] = prepare(this.chart("close")), each = (cw - 6) / 2;
-    close.imageSmoothingEnabled = false;
-    images.forEach((image, i) => close.drawImage(image, x, y, CLOSE_UP, CLOSE_UP * ch / each, i * (each + 6), 0, each, ch));
+    const { w, h, data } = picture, images = [this.png, this.jpeg].map(bitmap);
+    this.drawCloseUp(images[this.state.view === "png" ? 0 : 1], images, CLOSE_UP);
     const change = after => data.reduce((sum, v, i) => sum + Math.abs(v - after.data[i]), 0) / (w * h * 3), none = change(this.png) === 0;
     this.once.disabled = this.saves >= MOST_SAVES;
     this.out("saves", `${this.saves}`);

@@ -65,6 +65,60 @@ export function findRepeats(bytes, effort = 1024) {
   return pieces;
 }
 
+/**
+ * The slow way: try every way to split the bytes into copies, and keep whichever takes the fewest bits. `last` is the
+ * last try, as deflate gave it, and its codes say what everything costs. Better copies change the codes, so it's worth repeating.
+ */
+export function findCheapest(bytes, last, effort = 128) {
+  const n = bytes.length, newest = new Int32Array(1 << 15).fill(-1), older = new Int32Array(n);
+  const cost = new Float32Array(n + 1).fill(Infinity), cameBy = new Uint16Array(n + 1), cameFrom = new Uint16Array(n + 1);
+  // Inside a long run of one number, every place looks alike. So those are also looked up by how much of the run is left, and
+  // what comes after it, which finds the copies that carry on past the end.
+  const runs = new Uint16Array(n), newestRun = new Int32Array(1 << 15).fill(-1), olderRun = new Int32Array(n);
+  for (let at = n - 1; at >= 0; at--) runs[at] = bytes[at] === bytes[at + 1] ? Math.min(LONGEST, runs[at + 1] + 1) : 1;
+  const rare = lengths => Uint8Array.from(lengths, v => v || 13);  // codes that weren't used last time
+  let block = -1, blockEnds = 0, main, distances;
+  cost[0] = 0;
+  for (let at = 0; at < n; at++) {
+    if (at >= blockEnds && block < last.blocks.length - 1) {
+      const { to, main: mainLengths, distance } = last.blocks[++block];
+      blockEnds = to * 3 < last.pieces.length ? last.pieces[to * 3] : n;
+      main = rare(mainLengths);
+      distances = rare(distance);
+    }
+    const one = cost[at] + main[bytes[at]];
+    if (one < cost[at + 1]) { cost[at + 1] = one; cameBy[at + 1] = 1; cameFrom[at + 1] = 0; }
+    if (at + 2 >= n) continue;
+    const most = Math.min(LONGEST, n - at), key = ((bytes[at] << 10) ^ (bytes[at + 1] << 5) ^ bytes[at + 2]) & 32767, run = runs[at];
+    let longest = SHORTEST - 1;
+    const search = (from, older, tries) => {
+      for (; from >= 0 && at - from <= FURTHEST && tries > 0 && longest < most; tries--, from = older[from]) {
+        if (bytes[from + longest] !== bytes[at + longest]) continue;
+        let same = 0;
+        while (same < most && bytes[from + same] === bytes[at + same]) same++;
+        if (same <= longest) continue;
+        const code = CODE.distance[at - from], far = cost[at] + distances[code] + EXTRA.distance[code];
+        for (let length = longest + 1; length <= same; length++) {  // shorter ones are nearer, so they've been tried
+          const all = far + main[257 + CODE.length[length]] + EXTRA.length[CODE.length[length]];
+          if (all < cost[at + length]) { cost[at + length] = all; cameBy[at + length] = length; cameFrom[at + length] = at - from; }
+        }
+        longest = same;
+      }
+    };
+    search(newest[key], older, run < 3 ? effort : 32);
+    older[at] = newest[key];
+    newest[key] = at;
+    if (run < 3) continue;
+    const runKey = ((bytes[at] << 9) ^ (bytes[at + run] << 4) ^ run) & 32767;
+    search(newestRun[runKey], olderRun, effort);
+    olderRun[at] = newestRun[runKey];
+    newestRun[runKey] = at;
+  }
+  const pieces = [];
+  for (let at = n; at > 0; at -= cameBy[at]) pieces.push([at - cameBy[at], cameBy[at], cameFrom[at]]);
+  return pieces.reverse().flat();
+}
+
 /** The number of bits for each symbol's code, from how often each is used: shorter for common ones, none for unused ones. */
 export function codeLengths(uses, most) {
   const lengths = new Uint8Array(uses.length), used = [...uses.keys()].filter(i => uses[i]);
@@ -151,11 +205,12 @@ export function adler32(bytes) {
 }
 
 /**
- * Squeeze some bytes. Gives { file, pieces, blocks }. `pieces` is as in findRepeats, and each block is
+ * Squeeze some bytes. Gives { file, pieces, blocks, ends }. `pieces` is as in findRepeats, and each block is
  * { from, to, kind, main, distance, headBits, bits }: which pieces it holds, its code lengths, and what it cost.
+ * `ends` says where in the file each piece ends, in bits.
  */
 export function deflate(bytes, { effort = 1024, pieces = findRepeats(bytes, effort) } = {}) {
-  const out = new BitWriter(bytes.length + Math.ceil(bytes.length / 65535) * 5 + 64), count = pieces.length / 3, blocks = [];
+  const out = new BitWriter(bytes.length + Math.ceil(bytes.length / 65535) * 5 + 64), count = pieces.length / 3, blocks = [], ends = new Uint32Array(count);
   out.number(0x78, 8);
   out.number(0xda, 8);
   for (let from = 0; from < count || !blocks.length;) {
@@ -188,6 +243,7 @@ export function deflate(bytes, { effort = 1024, pieces = findRepeats(bytes, effo
         out.bytes.set(bytes.subarray(at, at + size), out.at);
         out.at += size;
       }
+      for (let i = from; i < to; i++) ends[i] = (out.at - stop + pieces[i * 3] + pieces[i * 3 + 1]) * 8;
     } else {
       out.number(last, 1);
       out.number(kind === "own" ? 2 : 1, 2);
@@ -203,11 +259,13 @@ export function deflate(bytes, { effort = 1024, pieces = findRepeats(bytes, effo
       for (let i = from * 3; i < to * 3; i += 3) {
         const back = pieces[i + 2], first = back ? 257 + CODE.length[pieces[i + 1]] : bytes[pieces[i]];
         out.code(mainCodes[first], main[first]);
-        if (!back) continue;
-        const lengthCode = first - 257, distanceCode = CODE.distance[back];
-        out.number(pieces[i + 1] - START.length[lengthCode], EXTRA.length[lengthCode]);
-        out.code(distanceCodes[distanceCode], distance[distanceCode]);
-        out.number(back - START.distance[distanceCode], EXTRA.distance[distanceCode]);
+        if (back) {
+          const lengthCode = first - 257, distanceCode = CODE.distance[back];
+          out.number(pieces[i + 1] - START.length[lengthCode], EXTRA.length[lengthCode]);
+          out.code(distanceCodes[distanceCode], distance[distanceCode]);
+          out.number(back - START.distance[distanceCode], EXTRA.distance[distanceCode]);
+        }
+        ends[i / 3] = out.at * 8 + out.waiting;
       }
       out.code(mainCodes[END], main[END]);
     }
@@ -217,5 +275,94 @@ export function deflate(bytes, { effort = 1024, pieces = findRepeats(bytes, effo
   out.fillByte();
   const sum = adler32(bytes);
   for (const shift of [24, 16, 8, 0]) out.number((sum >>> shift) & 255, 8);
-  return { file: out.bytes.slice(0, out.at), pieces, blocks };
+  return { file: out.bytes.slice(0, out.at), pieces, blocks, ends };
+}
+
+/**
+ * Undo the squeezing, as far as possible. It stops at the first thing that makes no sense, and says so with
+ * `finished: false`. It can start anywhere that a block does, for finding what's left of an old file: anything
+ * copied from before that comes out as 0. `most` is how many bytes there should be.
+ */
+export function inflate(file, most, bit = 16) {
+  const end = file.length * 8, partway = bit !== 16;
+  let at = 0, out = null;
+  const number = bits => {
+    let value = 0;
+    for (let i = 0; i < bits; i++, bit++) value |= ((file[bit >> 3] >> (bit & 7)) & 1) << i;
+    return value;
+  };
+  /** Ready to read codes of these lengths, or null if there couldn't be any such codes. */
+  const reader = lengths => {
+    const counts = new Uint16Array(16), firsts = new Uint16Array(16), symbols = [];
+    for (const length of lengths) if (length) counts[length]++;
+    let room = 1, used = 0;
+    for (let bits = 1; bits < 16; bits++) {
+      firsts[bits] = used;
+      used += counts[bits];
+      room = room * 2 - counts[bits];
+      if (room < 0) return null;
+    }
+    if (room > 0 && used > 1) return null;
+    for (let bits = 1; bits < 16; bits++) lengths.forEach((length, i) => { if (length === bits) symbols.push(i); });
+    return () => {
+      let code = 0, first = 0;
+      for (let bits = 1; bits < 16; bits++, bit++) {
+        code |= (file[bit >> 3] >> (bit & 7)) & 1;
+        if (code - first < counts[bits]) { bit++; return symbols[firsts[bits] + code - first]; }
+        first = (first + counts[bits]) << 1;
+        code <<= 1;
+      }
+      return -1;
+    };
+  };
+  const result = finished => ({ bytes: out ?? new Uint8Array(0), count: Math.min(at, most), finished, bit });
+  for (let last = 0; !last;) {
+    if (bit + 3 > end) return result(false);
+    last = number(1);
+    const kind = number(2);
+    let main, distance;
+    if (kind === 0) {
+      out ??= new Uint8Array(most);
+      bit = (bit + 7) & ~7;
+      const size = number(16);
+      if (number(16) !== (size ^ 65535) || bit + size * 8 > end || at + size > most) return result(false);
+      out.set(file.subarray(bit >> 3, (bit >> 3) + size), at);
+      at += size;
+      bit += size * 8;
+      continue;
+    } else if (kind === 1) { main = reader(FIXED.main); distance = reader(new Uint8Array(32).fill(5)); } else if (kind === 2) {
+      const mainCount = number(5) + 257, distanceCount = number(5) + 1, orderCount = number(4) + 4, order = new Uint8Array(19);
+      if (mainCount > 286 || distanceCount > 30) return result(false);
+      for (let i = 0; i < orderCount; i++) order[LENGTHS_ORDER[i]] = number(3);
+      const next = reader(order), all = new Uint8Array(mainCount + distanceCount);
+      if (!next) return result(false);
+      for (let i = 0; i < all.length;) {
+        const symbol = next();
+        if (symbol < 0 || bit > end || (symbol === 16 && !i)) return result(false);
+        if (symbol < 16) { all[i++] = symbol; continue; }
+        const value = symbol === 16 ? all[i - 1] : 0, run = symbol === 16 ? 3 + number(2) : symbol === 17 ? 3 + number(3) : 11 + number(7);
+        if (i + run > all.length) return result(false);
+        all.fill(value, i, i += run);
+      }
+      if (!all[END]) return result(false);
+      main = reader(all.subarray(0, mainCount));
+      distance = reader(all.subarray(mainCount));
+    }
+    if (!main || !distance) return result(false);
+    out ??= new Uint8Array(most);  // only now, so that wrong places to start are quick to rule out
+    for (;;) {
+      const symbol = main();
+      if (symbol < 0 || bit > end) return result(false);
+      if (symbol === END) break;
+      if (symbol < END) { if (at === most) return result(false); out[at++] = symbol; continue; }
+      const lengthCode = symbol - 257;
+      if (lengthCode > 28) return result(false);
+      const length = START.length[lengthCode] + number(EXTRA.length[lengthCode]), code = distance();
+      if (code < 0 || code > 29) return result(false);
+      const back = START.distance[code] + number(EXTRA.distance[code]);
+      if (at + length > most || bit > end || (back > at && !partway)) return result(false);
+      for (let i = 0; i < length; i++, at++) out[at] = at < back ? 0 : out[at - back];
+    }
+  }
+  return result(true);
 }
