@@ -298,7 +298,7 @@
         <p>It's a matter of luck. Every pixel is guessed from the ones before, so one wrong miss makes the next guess wrong too. Copies then copy the mistake. And if a code is misread, the ones after it may be nonsense for a while.</p>
         <p>Sometimes that adds up to a smudge. Sometimes nearly the whole picture is ruined, from the damage down. Move the slider a little at a time, and see.</p>
         <p>But you would <em>know</em>. Every part of the file has a checksum. It's a number worked out from all the others, and it won't match any more. Many programs will tell you, or refuse to open the file, instead of passing off a damaged picture as a good one.</p>
-        <p class="hint"><em>Next bit</em> flips a different bit in the same place. It never touches the first few bytes, or the picture could be lost entirely.</p>
+        <p class="hint"><em>Previous bit</em> and <em>Next bit</em> flip a different one of the eight bits in the same byte. It never touches the first few bytes, or the picture could be lost entirely.</p>
         <details class="extra">
           <summary>The technical bit</summary>
           <p>What you see is what a program might show if it ignored the checksum. Browsers differ, and many show the rows from before the damage. Stripes mark pixels that couldn't be worked out at all.</p>

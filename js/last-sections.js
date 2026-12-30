@@ -132,8 +132,7 @@ export class HarderSection extends PictureDemo {
       ctx.fillRect(10, top + 29, result.size / most * (w - 20), 9);
       ctx.font = `12px ${theme.font}`;
       ctx.textAlign = "left";
-      const time = result.time < 950 ? `${Math.max(1, Math.round(result.time))} thousandths of a second` : `${(result.time / 1000).toFixed(1)} seconds`;
-      ctx.fillText(time, 10, top + 53);
+      ctx.fillText(`${(result.time / 1000).toFixed(3)} seconds`, 10, top + 53);  // always the same unit, so they're easy to compare
     });
     const done = results.length === LEVELS.length, usual = results[1], last = results[4];
     this.go.disabled = started && !done;
@@ -146,7 +145,9 @@ export class HarderSection extends PictureDemo {
 /** 11. When a file is damaged. */
 export class DamageSection extends PictureDemo {
   setUp() {
-    this.button(this.$(".steps"), "Next bit", () => { this.state.bit = (this.state.bit + 1) % 8; this.schedule(); }).className = "main";
+    const row = this.$(".steps"), go = by => () => { this.state.bit = (this.state.bit + by + 8) % 8; this.schedule(); };
+    this.button(row, "Previous bit", go(-1));
+    this.button(row, "Next bit", go(1)).className = "main";
   }
 
   show({ name, picture }, theme) {

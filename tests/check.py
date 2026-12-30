@@ -402,6 +402,11 @@ def damage_as_the_text_says(b):
     """A flipped bit must always spoil something, the checksum must always notice, and nothing may break."""
     page = b.open()
     visit(page, "damage")
+    first = out(page, "damage", "place")
+    press(page, "damage", "Previous bit")
+    assert out(page, "damage", "place").startswith("Bit 8 of") and first.startswith("Bit 1 of")
+    press(page, "damage", "Next bit")
+    assert out(page, "damage", "place") == first
     for name in ("tatty", "list", "landscape"):
         page.select_option("#damage select", name)
         for at in (0, 333, 777, 1000):
