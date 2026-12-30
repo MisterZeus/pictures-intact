@@ -75,4 +75,4 @@ Tatty the cat and the shopping list come from Pictures, Squeezed. The rest are d
 | 2 | Section 1, and 5 to 8 | Published, and tried in Firefox on a phone |
 | 3 | Sections 9 to 14 | Published. To be tried in Firefox on a phone |
 | 4 | Full review, link-preview image and `llms.txt` | Done, 2026-12-30 |
-| 5 | Links from the sibling pages, and an entry on greeky.org | |
+| 5 | Links from the sibling pages, and an entry on greeky.org | Done, 2026-12-30 |
