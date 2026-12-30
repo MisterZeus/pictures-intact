@@ -157,7 +157,10 @@ const SECTIONS = {
       { chart: "picture", label: "The chosen picture" },
       { controls: [] },
       { html: STEPS },
-      { chart: "bars", type: "tall", label: "The size of the file, and the time it took, for each way of squeezing" },
+      {
+        chart: "bars", type: "tall", label: "The size of the file, and the time it took, for each way of squeezing",
+        caption: "Top bar: size. Blue bar: time.",
+      },
     ],
     readout: [["raw", "Plain"], ["saved", "Last against usual"], ["slower", "And it took"]],
     state: { picture: "landscape" },

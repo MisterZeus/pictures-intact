@@ -118,6 +118,7 @@ export class HarderSection extends PictureDemo {
     ctx.drawImage(image, 0, 0, w, h);
     [ctx, w, h] = prepare(this.chart("bars"));
     const results = this.results[name] ?? [], tall = h / LEVELS.length, most = Math.max(...results.map(r => r.size)), started = !!this.results[name];
+    const done = results.length === LEVELS.length, longest = Math.max(...results.map(r => r.time));
     LEVELS.forEach((label, level) => {
       const result = results[level], top = level * tall;
       ctx.font = `14px ${theme.font}`;
@@ -132,9 +133,13 @@ export class HarderSection extends PictureDemo {
       ctx.fillRect(10, top + 29, result.size / most * (w - 20), 9);
       ctx.font = `12px ${theme.font}`;
       ctx.textAlign = "left";
+      ctx.fillStyle = theme.fg;
       ctx.fillText(`${(result.time / 1000).toFixed(3)} seconds`, 10, top + 53);  // always the same unit, so they're easy to compare
+      if (!done) return;  // the longest time isn't known until the end
+      ctx.fillStyle = theme.guesses[1];
+      ctx.fillRect(10, top + 59, Math.max(2, result.time / longest * (w - 20)), 9);
     });
-    const done = results.length === LEVELS.length, usual = results[1], last = results[4];
+    const usual = results[1], last = results[4];
     this.go.disabled = started && !done;
     this.out("raw", fileSize(picture.w * picture.h * 3));
     this.out("saved", done ? `${percentText(1 - last.size / usual.size)} smaller` : "–");
